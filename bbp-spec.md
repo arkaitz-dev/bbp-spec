@@ -600,7 +600,7 @@ Members: `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o0
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_FRACTION` (0o13), `NUM_COMPLEX` (0o14), `LIVING_ENTITY` (0o46), and any future meta-type explicitly designated self-descriptive in its defining section.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `LIVING_ENTITY` (0o46), and any future meta-type explicitly designated self-descriptive in its defining section.
 
 This distinction MUST be respected by all implementations. A parser encountering a self-descriptive meta-type MUST NOT attempt a dictionary lookup for the concept_id field — the field does not contain a dictionary ID. The BBP-IR representation of self-descriptive tokens encodes their structural fields explicitly, not as a dictionary reference. The class hierarchy is detailed in §5.0.
 
@@ -1147,8 +1147,8 @@ The canonical member assignments are:
 
 | Code | Octal | Name | Description |
 |------|-------|------|-------------|
-| 8 | 0o10 | NUM_NATURAL | ℕ — Unsigned integers (0-4095 inline) |
-| 9 | 0o11 | NUM_INTEGER | ℤ — Signed integers (-2048 to +2047 inline) |
+| 8 | 0o10 | NUM_NATURAL | ℕ — Unsigned integers (0 – 4,294,967,295 inline, §10.1) |
+| 9 | 0o11 | NUM_INTEGER | ℤ — Signed integers (−2,147,483,648 – +2,147,483,647 inline, §10.1) |
 | 10 | 0o12 | NUM_REAL | ℝ — Real / floating point |
 | 11 | 0o13 | NUM_COMPLEX | ℂ — Complex numbers |
 | 12 | 0o14 | NUM_FRACTION | Rational p/q |
@@ -1194,7 +1194,7 @@ The canonical member assignments are:
 | 38 | 0o46 | LIVING_ENTITY | Biological entities with NCBI taxon ID (self-descriptive) |
 | 39 | 0o47 | *Reserved — deferred to v1.1* | Candidate: MATH_STRUCTURE (algebraic structures as first-class objects). Deferred pending resolution of three blocking design decisions: (1) normative encoding mechanism for structure content (elements, relations, axioms); (2) extension of MATH_OPERATOR for structural algebraic operations; (3) extension of the EXECUTABLE flag to symbolic algebra verification. Until these three conditions are met, 0o47 MUST be treated as Reserved and MUST NOT be used by any encoder or decoder. |
 
-**SCI_MEDICINE / SCI_CHEMISTRY:** High IDs (>4095) are handled via 32-bit lemma IDs.
+**SCI_MEDICINE / SCI_CHEMISTRY:** concept_id is 25 bits (§2.3); no paging or extension mechanism is needed for large ID values.
 
 #### Group 5 (0o5x) — Code & Languages
 
@@ -1211,7 +1211,7 @@ Sub-type = language *class*; FEATURES = specific language ID from the **BBP Lang
 | 46 | 0o56 | LANG_MACHINE | Machine code, binary, hex, assembly |
 | 47 | 0o57 | *Reserved* | Future language class |
 
-**Note on LANG_HUMAN:** ISO 639-3 codes are 3-letter strings ("eng", "spa", "eus") and cannot be encoded directly in 12 bits. The FEATURES contains a **numeric index** into the BBP Language Registry, which maps sequential IDs (0-4095) to ISO 639-3 codes, sorted by speaker count. The ~4,000 most-spoken languages cover >99.99% of texts. ISO 639-3 mapping uses 32-bit lemma IDs; no special extension is required. Rare languages may also use literal blocks.
+**Note on LANG_HUMAN:** ISO 639-3 codes are 3-letter strings ("eng", "spa", "eus") and are not encoded directly. The FEATURES contains a **numeric index** into the BBP Language Registry, which maps sequential IDs (0-4095) to ISO 639-3 codes, sorted by speaker count. The ~4,000 most-spoken languages cover >99.99% of texts. ISO 639-3 mapping uses 32-bit lemma IDs; no special extension is required. Rare languages may also use literal blocks.
 
 #### Group 6 (0o6x) — Logic & Pragmatics
 
@@ -7743,6 +7743,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | ID | Change | Section | Description |
 |----|--------|---------|-------------|
 | C-1 | Appendix C bit maps aligned with §2.3 and §3 | App C.1, C.2 | FIX: C.1 declared Verb system as 2 bits (29–28) with bits 31–30 reserved; §3.1, §3.2 (8 codes), §15.5.1 and every Appendix D vector use 3 bits (30–28) with only bit 31 reserved. C.1 now matches. C.1 subject cross-reference corrected (§3.3 Polarity → §3.7 Person fields); C.2 meta-type cross-reference corrected (§2.4 Memory Layout → §5.1 catalog) and the natural-gender LEMMA variant of §2.3 added to C.2. |
+| C-2 | Numeric meta-type codes and 12-bit leftovers | §2.3, §5.1 | FIX: the §2.3 Class B list swapped the octal codes of NUM_COMPLEX and NUM_FRACTION; it now matches §5.1 and §10.1 (NUM_COMPLEX = 0o13, NUM_FRACTION = 0o14). The §5.1 catalog's inline ranges for NUM_NATURAL and NUM_INTEGER, and two catalog notes (SCI_MEDICINE/SCI_CHEMISTRY "High IDs (>4095)", LANG_HUMAN "cannot be encoded in 12 bits"), still described the pre-r33 12-bit layout; they now reflect the 32-bit value (§10.1) and 25-bit concept_id (§2.3). |
 
 ### Changelog (r40 → r41)
 
