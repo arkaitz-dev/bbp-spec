@@ -803,7 +803,7 @@ Each field is 3 bits. A common convention is:
 
 ### 3.8 Evidentiality (bits 2–5)
 
-4 bits, 16 values. The following normative cross-linguistic inventory is defined in r21, based on Aikhenvald (2004) and subsequent typological documentation. `EV_UNSPECIFIED` (0x0) is the default; Frontier Translators SHOULD omit evidentiality encoding rather than emit 0x0 when the source language has no evidential system.
+4 bits, 16 values. The following normative cross-linguistic inventory is defined in r21, based on Aikhenvald (2004) and subsequent typological documentation. `EV_UNSPECIFIED` (0x0) is the default; Frontier Translators SHOULD omit evidentiality encoding rather than emit 0x0 when the source language has no evidential system. A non-zero value is also carried by an EVIDENTIAL bound modifier preceding the UAT, and the two MUST agree (§6.7.2, V-EV-MATCH).
 
 ```
 Code  Name                    Description
@@ -1653,6 +1653,34 @@ For multi-word modifiers ("the man with the red shirt"), use semantic blocks:
 [DICT_WORD, flow=END, case=ERG, SINGULAR, DEF]
 ```
 
+### 6.7 Bound Modifier Tokens
+
+A **bound modifier** is an Entity Token that immediately precedes a UAT and forms one logical unit with it (§1.6). It carries a grammatical feature of the predicate that the UAT's own fields do not hold, or holds redundantly. When the source language does not express the feature, no bound modifier is emitted.
+
+#### 6.7.1 Inventory and Order
+
+| Bound modifier | Token | Purpose | Defined in |
+|---|---|---|---|
+| Fine aspect | TEMPORAL (0o63) whose concept_id is an ASPECT_FINE value (0x010–0x018) | Aspectual distinctions finer than the UAT's aspect field | §6.7.3, §5.5.1 |
+| Evidentiality | EVIDENTIAL (0o65) | Information source of the predicate | §6.7.2, §3.8 |
+
+When both are present, the order is fixed: `[TEMPORAL ASPECT_FINE] [EVIDENTIAL] UAT` (§14.2, Compiler mapping). Adjacency is enforced by §5.4 rules 9–10 and Axiom B7: a bound modifier not followed by a UAT, or by another bound modifier and then a UAT, is invalid.
+
+#### 6.7.2 EVIDENTIAL Bound Modifier
+
+The evidential value of a predicate is encoded in two places, which MUST agree:
+
+1. bits 5–2 of the UAT's FEATURES (§3.8), and
+2. an EVIDENTIAL bound modifier immediately before the UAT, emitted whenever the value is not `EV_UNSPECIFIED` (§14.2).
+
+Token layout (Class B, §2.3): LEMMA concept_id = 0. For values 0x1–0xE the token is a single UNIT token whose FEATURES bits 5–2 carry the value; all other FEATURES bits except flow (31–30) are 0. For `EV_OTHER_LITERAL` (0xF) the token is a LITERAL block (§4.4): the opening EVIDENTIAL token (flow=LITERAL) carries the byte length, the raw UTF-8 evidential marker follows (Axiom H_EXT3), and the closing EVIDENTIAL token (flow=END) carries 0xF in FEATURES bits 5–2.
+
+**Validator rule (V-EV-MATCH).** The evidential value of an EVIDENTIAL bound modifier (bits 5–2 of its UNIT token, or of its END token for a LITERAL block) MUST equal bits 5–2 of the UAT it modifies. A UAT with a non-zero evidential value and no EVIDENTIAL bound modifier, or with a mismatching one, is invalid. Severity: CRITICAL.
+
+#### 6.7.3 Fine Aspect (TEMPORAL ASPECT_FINE)
+
+A TEMPORAL token whose concept_id is one of the ASPECT_FINE values of §5.5.1 (EXPERIENTIAL … HABITUAL, 0x010–0x018) is a fine-aspect bound modifier. It is a UNIT token; its FEATURES are 0 apart from flow. It refines, and never replaces, the UAT's aspect field (§3.4): Axiom C5 lists the Aspect × ASPECT_FINE combinations that are invalid. Languages with grammaticalized aspect particles (Mandarin 了/过/着/起来, §12.2) or aspectual periphrases (Spanish *ya*, *a punto de*, §12.0.2) use it.
+
 ### 6.8 Presupposition — PRESUPPOSITION Block (0o67)
 
 Presupposition is the set of propositions a speaker takes for granted as background context when making an assertion. Classically, the presupposition of "Has she stopped working?" is "she was working before" — a proposition that is assumed true regardless of whether the question is answered affirmatively, negatively, or not at all. Unlike entailments, presuppositions *project* through negation and interrogation; unlike conversational implicatures, they are not cancelled by "but I don't mean to imply that...".
@@ -1925,6 +1953,18 @@ The Teacher LLM has two strategies for cataphoric source text:
 - **PLACEHOLDER** (when reordering would lose pragmatic information): If the cataphoric order encodes discourse focus, topic-comment structure, or is dictated by a subordinating conjunction, use PLACEHOLDER to preserve the original information structure.
 
 The Teacher LLM prompt MUST include examples of both strategies and criteria for choosing between them.
+
+### 8.5 Extended Reference
+
+An **Extended Reference** is a REFERENCE (0o61) written as a LITERAL block (§4.4) whose raw content is an absolute logical token index. It is used when the referent cannot be addressed by a direct REFERENCE (§8.2), typically in long documents and inter-agent streams.
+
+Structure:
+
+1. Opening REFERENCE token, flow=LITERAL, LEMMA concept_id = 0, FEATURES = byte length: 4 (32-bit index) or 8 (64-bit index). No other length is valid (Axiom B8).
+2. The raw index bytes, big-endian, padded with 0x00 to 8 bytes (§4.4, Axiom B10).
+3. Closing REFERENCE token, flow=END, whose FEATURES carry the coreferent's grammatical role (case, number, determiner).
+
+The index MUST be lower than the logical index of the opening token: forward references are never allowed (Axiom B9; cataphora uses PLACEHOLDER, §8.4). REFERENCE never uses flow=START (Axiom B11). Test vector: Appendix D.5 (ER-1).
 
 ## 9. Disambiguation — Explicit Uncertainty
 
@@ -4288,7 +4328,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
 
 **Compiler mapping for NOR-NORI-NORK:** The Compiler maps `arguments` to the pair table. If `object` is not HURA or HAIEK, uses index 14 (EXTENDED).
 
-**Compiler mapping for bound_modifiers:** If `evidential` is non-null, the Compiler emits an EVIDENTIAL Entity Token immediately before the Action Token. If `fine_aspect` is non-null, the Compiler emits a TEMPORAL ASPECT_FINE Entity Token immediately before the EVIDENTIAL (or before the Action Token if no EVIDENTIAL).
+**Compiler mapping for bound_modifiers:** If `evidential` is non-null, the Compiler sets bits 5–2 of the Action Token to its value and emits an EVIDENTIAL Entity Token carrying the same value immediately before the Action Token (§6.7.2). If `fine_aspect` is non-null, the Compiler emits a TEMPORAL ASPECT_FINE Entity Token immediately before the EVIDENTIAL (or before the Action Token if no EVIDENTIAL).
 
 ### 14.3 Full Example
 
@@ -7035,16 +7075,18 @@ Token 0: EVIDENTIAL Entity Token
     ──────────────────────────
     LEMMA      = 0x6A000000
 
-  FEATURES (reinterpreted as evidential payload — see §3.8):
-    flow=UNIT=00, evidential_value=EV_REPORT_GENERAL(0x7) in appropriate payload bits
-    FEATURES   = 0x00000700    (illustrative; exact payload layout per §3.8)
+  FEATURES (§6.7.2: evidential value in bits 5–2):
+    (0 << 30)  = 0x00000000   flow=UNIT
+    | (0x7 << 2)= 0x0000001C  evidential=EV_REPORT_GENERAL(0x7)
+    ──────────────────────────
+    FEATURES   = 0x0000001C
 
-  Wire: [LEMMA=0x6A000000][FEATURES=0x00000700]
+  Wire: [LEMMA=0x6A000000][FEATURES=0x0000001C]
 
 Token 1: Action Token "gel" (come), NOR, PAST, PERF, ACTIVE, IND, S=HURA(3)
   (verb_id depends on dictionary entry for "gel")
   LEMMA = (1<<31) | (ACTIVITY<<28) | (INTRANS_UNACCUSATIVE<<25) | verb_id
-  FEATURES = (0b000<<28)|(0b01<<15)|(0b011<<12)|...  [system=NOR (bits 30–28), tense=PAST (bits 16–15), subj=HURA (bits 14–12)]
+  FEATURES = (0b000<<28)|(0b01<<15)|(0b011<<12)|(0x7<<2)|...  [system=NOR (bits 30–28), tense=PAST (bits 16–15), subj=HURA (bits 14–12), evidential=0x7 matching Token 0 (§6.7.2, V-EV-MATCH)]
   → [verb-specific; depends on gel's dictionary ID and full TAM]
 ```
 
@@ -7737,6 +7779,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-5 | Registry and rule hygiene | §5.4, §11.5, §13.2.1, §16.2, §16.7, §16.8, §16.12, App G | FIX: §5.4 had two rules numbered 3; rules renumbered 1–20. §11.5 declared 0x080–0x08F both Programming and Reserved; the Reserved row is removed (§16.2 assigns 0x087–0x088 and reserves 0x089–0x08F). The programming construct count is unified to the 41 constructs actually defined (96–136) in a 48-slot range 0x060–0x08F (§11.5, §16.2, §16.7, §16.8, App G previously said 24, 32 or 38). Axiom Group J, defined in §10.3.3, is now listed in the §13.2.1 axiom index. §16.12 repeated Axiom Group E but only up to E12; the copy is replaced by a pointer to the single normative copy (E1–E16) in §13.2.1. |
 | C-6 | Complete ontological class declarations | §2.3, §5.0, §5.1 | FIX: the class lists of §2.3 and §5.0 disagreed (§5.0 omitted CONJUNCTION, INTERJECTION, QUANTIFIER), left 21 catalog meta-types without a class (NUM_ORDINAL, NUM_CARDINAL, Group 2, most of Group 6, Group 7, UNKNOWN) — formally UNKNOWN under V-METATYPE-CLASS — and no section carried the mandated per-section declaration line. The §5.0 table is now the single declaration of record and lists every slot, including the reserved ones; the vague clause "Group 5–6 UETs with external concept references" is removed. MODIFIER (0o07), used throughout §5.3 and §6.1, is added to the §5.1 catalog. |
 | N-1 | Ontological Class C — Enumerated | §2.3, §5.0, §5.5 (new) | NORMATIVE CHANGE: third class for meta-types whose concept_id indexes a table frozen in the specification (no growing dictionary, no Compiler entry creation, append-only, ID 0 invalid). Members: MATH_CONSTANT, MATH_OPERATOR, MATH_FUNCTION, MATH_SET, TEMPORAL, MODAL. New §5.5 holds the TEMPORAL registry (WHEN, WHILE, BEFORE, AFTER, DURING and the nine ASPECT_FINE values of §14.2) and the MODAL registry (POSSIBLY, NECESSARILY, PROBABLY, EXCEPTIVE, PROPORTIONAL); §5.4 rule 10 now identifies ASPECT_FINE by its TEMPORAL concept_id. Class B gains the structural meta-types (MATH_VARIABLE, MATH_EXPRESSION, TYPE_*, DISAMBIGUATION, REFERENCE, CONDITIONAL, EVIDENTIAL, CONTROL, PRESUPPOSITION, Group 7, UNKNOWN); NUM_ORDINAL and NUM_CARDINAL take the NUM_NATURAL layout; LEMMA bits below the meta-type of a Class B member whose section defines no layout are reserved and MUST be 0. CONTROL is Class B because its LEMMA carries no identity (its payload registry lives in FEATURES, §11.5). |
+| N-2 | §6.7 Bound Modifier Tokens and §8.5 Extended Reference restored | §6.7 (restored), §8.5 (restored), §3.8, §14.2, App D.4 | NORMATIVE CHANGE (restoration): both sections were cited throughout (§1.6, §3.6, §5.1, §5.4, §12, §13.2.1, glossary, App B) but missing. They are rebuilt from the normative text already present (§1.6, §3.8, §5.4 rules 9–10, §14.2 Compiler mapping, Axioms B7–B11, C5, H_EXT3, App D.5, glossary). New content, required to make the restored text complete: the EVIDENTIAL token layout (value in FEATURES bits 5–2; LITERAL block for EV_OTHER_LITERAL with the value on the END token), the rule that the EVIDENTIAL bound modifier and the UAT's bits 5–2 carry the same value (validator rule V-EV-MATCH; the double encoding is kept by decision of the author), and the fine-aspect token as a TEMPORAL token with an ASPECT_FINE concept_id. Vector EV-1 (D.4) now uses the defined layout (FEATURES 0x0000001C) and its UAT carries the matching evidential bits. |
 
 ### Changelog (r40 → r41)
 
