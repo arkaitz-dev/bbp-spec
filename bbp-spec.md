@@ -1346,22 +1346,22 @@ Biological properties not encodable in the 2-bit vital_status are expressed as *
 
 ```
 For Animalia:
-  ADJECTIVE(GAMETE)         — gamete (sperm, egg)
-  ADJECTIVE(EMBRYO)         — embryo / zygote
-  ADJECTIVE(FETUS)          — fetus (mammals) / larva (invertebrates)
-  ADJECTIVE(NEONATE)        — newborn
-  ADJECTIVE(INFANT)         — infant / cub / calf / chick
-  ADJECTIVE(JUVENILE)       — juvenile / subadult
-  ADJECTIVE(ADULT)          — sexually mature adult
-  ADJECTIVE(SENESCENT)      — post-reproductive / senile
+  ADJECTIVE(配子 GAMETE)         — gamete (sperm, egg)
+  ADJECTIVE(胚 EMBRYO)         — embryo / zygote
+  ADJECTIVE(胎 FETUS)          — fetus (mammals) / larva (invertebrates)
+  ADJECTIVE(新生 NEONATE)        — newborn
+  ADJECTIVE(嬰 INFANT)         — infant / cub / calf / chick
+  ADJECTIVE(幼 JUVENILE)       — juvenile / subadult
+  ADJECTIVE(成年 ADULT)          — sexually mature adult
+  ADJECTIVE(衰老 SENESCENT)      — post-reproductive / senile
 
 For Plantae:
-  ADJECTIVE(SEED)           — seed / spore
-  ADJECTIVE(SEEDLING)       — seedling / germination
-  ADJECTIVE(VEGETATIVE)     — vegetative growth
-  ADJECTIVE(FLOWERING)      — flowering
-  ADJECTIVE(FRUITING)       — fruiting
-  ADJECTIVE(DORMANT)        — dormant (winter)
+  ADJECTIVE(種子 SEED)           — seed / spore
+  ADJECTIVE(苗 SEEDLING)       — seedling / germination
+  ADJECTIVE(生長 VEGETATIVE)     — vegetative growth
+  ADJECTIVE(開花 FLOWERING)      — flowering
+  ADJECTIVE(結實 FRUITING)       — fruiting
+  ADJECTIVE(休眠 DORMANT)        — dormant (winter)
 ```
 
 **Biological sex** (when semantically relevant):
@@ -1369,8 +1369,8 @@ For Plantae:
 The `natural_gender` field (§2.3) applies to DICT_WORD, NAME_PERSON, PRONOUN and ADJECTIVE. For LIVING_ENTITY, biological sex is expressed as an ADJECTIVE modifier when it carries semantic content beyond what the context already makes clear:
 
 ```
-ADJECTIVE(BIOLOGICAL_MALE)    — male organism
-ADJECTIVE(BIOLOGICAL_FEMALE)  — female organism
+ADJECTIVE(雄 BIOLOGICAL_MALE)    — male organism
+ADJECTIVE(雌 BIOLOGICAL_FEMALE)  — female organism
 ```
 
 **Examples:**
@@ -1378,8 +1378,8 @@ ADJECTIVE(BIOLOGICAL_FEMALE)  — female organism
 ```
 "una bebé" (a baby girl):
   [LIVING_ENTITY, kingdom=Animalia, taxon=9606, case=ABS, number=SG, det=INDEF, vital=ALIVE]
-  [ADJECTIVE, INFANT]
-  [ADJECTIVE, BIOLOGICAL_FEMALE]
+  [ADJECTIVE, 嬰 INFANT]
+  [ADJECTIVE, 雌 BIOLOGICAL_FEMALE]
   → Lexicalization index: ES → "bebé", EN → "baby girl", EU → "haurtxoa"
 
 "la humanidad":
@@ -1392,40 +1392,40 @@ ADJECTIVE(BIOLOGICAL_FEMALE)  — female organism
 
 "una ternera":
   [LIVING_ENTITY, kingdom=Animalia, taxon=9913, case=ABS, number=SG, det=INDEF, vital=ALIVE]
-  [ADJECTIVE, JUVENILE]
-  [ADJECTIVE, BIOLOGICAL_FEMALE]
+  [ADJECTIVE, 幼 JUVENILE]
+  [ADJECTIVE, 雌 BIOLOGICAL_FEMALE]
   → Lexicalization index: ES → "ternera", EN → "heifer", FR → "génisse"
 ```
 
 **Conservation and reproductive status** (canonical order: category 4, vital/existential status):
 
 ```
-ADJECTIVE(FUNCTIONALLY_EXTINCT)  — taxon has living individuals but is
+ADJECTIVE(滅絕 FUNCTIONALLY_EXTINCT)  — taxon has living individuals but is
                                    reproductively non-viable as a species;
                                    natural reproduction is no longer possible.
                                    Used with vital_status=ALIVE.
 
-ADJECTIVE(ENDANGERED)            — taxon is at high risk of extinction per
+ADJECTIVE(瀕危 ENDANGERED)            — taxon is at high risk of extinction per
                                    IUCN Red List criteria. Compatible with
                                    vital_status=ALIVE or vital_status=UNSPECIFIED.
 
-ADJECTIVE(INVASIVE)              — taxon is ecologically invasive outside its
+ADJECTIVE(入侵 INVASIVE)              — taxon is ecologically invasive outside its
                                    native range. Does not imply any vital status.
 ```
 
-These are standard ADJECTIVE lexical identifiers (§5.6; 23-bit field for ADJECTIVE). No bit-layout changes are required.
+These are standard ADJECTIVE lexical identifiers (§5.6; 23-bit field for ADJECTIVE); their precedence categories are fixed by the table of §5.5.10. No bit-layout changes are required. 滅絕 'extinct' on a taxon whose vital_status is ALIVE is the functional-extinction reading: living individuals, no viable reproduction.
 
 **Example** (northern white rhinoceros):
 
 ```
 "el rinoceronte blanco del norte":
   [LIVING_ENTITY, kingdom=Animalia, taxon=57771, case=ABS, number=SG, det=DEF, vital=ALIVE]
-  [ADJECTIVE, FUNCTIONALLY_EXTINCT]
+  [ADJECTIVE, 滅絕 FUNCTIONALLY_EXTINCT]
   → Lexicalization index: ES → "rinoceronte blanco del norte",
                           EN → "northern white rhinoceros"
 ```
 
-**Validator rule (V-LIVING-5):** A LIVING_ENTITY token modified by `ADJECTIVE(FUNCTIONALLY_EXTINCT)` MUST have `vital_status=ALIVE`. Combining `ADJECTIVE(FUNCTIONALLY_EXTINCT)` with `vital_status=EXTINCT` is semantically contradictory: a functionally extinct taxon has living individuals (hence ALIVE); a fully extinct taxon (EXTINCT) has none, making reproductive viability moot. Severity: MAJOR warning.
+**Validator rule (V-LIVING-5):** A LIVING_ENTITY token modified by `ADJECTIVE(滅絕 FUNCTIONALLY_EXTINCT)` MUST have `vital_status=ALIVE`. Combining `ADJECTIVE(滅絕 FUNCTIONALLY_EXTINCT)` with `vital_status=EXTINCT` is semantically contradictory: a functionally extinct taxon has living individuals (hence ALIVE); a fully extinct taxon (EXTINCT) has none, making reproductive viability moot. Severity: MAJOR warning.
 
 #### 5.2.4 Relationship with SCI_BIOLOGY and SCI_TAXONOMY
 
@@ -1448,21 +1448,23 @@ These three representations are not alternatives — they serve different purpos
 
 The Lexicalization Index maps frequent BBP compositional patterns to idiomatic target-language surface forms. It exists because compositional generation (assembling a surface form token-by-token from BBP structure) sometimes produces grammatically correct but non-idiomatic output. The index short-circuits this for known patterns.
 
-Example: `[LIVING_ENTITY(9606), ADJECTIVE(INFANT), ADJECTIVE(BIOLOGICAL_FEMALE)]` → ES: "bebé", EN: "baby girl", EU: "haurtxoa". The compositional Renderer would produce "female infant human" in English — correct but unnatural.
+Example: `[LIVING_ENTITY(9606), ADJECTIVE(嬰 INFANT), ADJECTIVE(雌 BIOLOGICAL_FEMALE)]` → ES: "bebé", EN: "baby girl", EU: "haurtxoa". The compositional Renderer would produce "female infant human" in English — correct but unnatural.
 
 #### 5.3.2 Canonical modifier ordering (normative)
 
 Modifier tokens (ADJECTIVE, MODIFIER) that follow a head token MUST be emitted in the following fixed precedence order, both in the binary stream and in the Lexicalization Index:
 
-1. Taxonomic / classificatory (subspecies, variety)
-2. Developmental stage (EMBRYO, INFANT, JUVENILE, ADULT, SENESCENT, SEED, SEEDLING…)
-3. Biological sex (BIOLOGICAL_MALE, BIOLOGICAL_FEMALE)
-4. Vital / existential status (FUNCTIONALLY_EXTINCT, ENDANGERED, INVASIVE, and analogues)
-5. Other properties (order among themselves: ascending by concept_id as tiebreaker)
+1. Taxonomic / classificatory (亞種 subspecies, 變種 variety, 品種 breed)
+2. Developmental stage (胚 EMBRYO, 嬰 INFANT, 幼 JUVENILE, 成年 ADULT, 衰老 SENESCENT, 種子 SEED, 苗 SEEDLING…)
+3. Biological sex (雄 BIOLOGICAL_MALE, 雌 BIOLOGICAL_FEMALE)
+4. Vital / existential status (滅絕, 瀕危 ENDANGERED, 入侵 INVASIVE)
+5. Other properties
+
+The category of a modifier is the one the Modifier Precedence Table (§5.5.10) assigns to its lexical identifier; an identifier not in the table is category 5. Within a category, modifiers are ordered by ascending concept_id.
 
 A Frontier Translator that emits modifiers out of canonical order is non-conformant. The Axiomatic Validator MUST check modifier ordering for head tokens with multiple modifiers. The Lexicalization Index MUST store patterns in canonical order; lookup is therefore a direct sequence match with no runtime normalisation.
 
-**Validator rule (V-MOD-ORDER):** For any head token followed by two or more ADJECTIVE or MODIFIER tokens, the sequence MUST conform to the canonical precedence defined in §5.3.2. Out-of-order sequences SHOULD be auto-corrected by reordering. Severity: MAJOR (auto-correctable).
+**Validator rule (V-MOD-ORDER):** For any head token followed by two or more ADJECTIVE or MODIFIER tokens, the sequence MUST conform to the canonical precedence defined in §5.3.2, with categories taken from §5.5.10. Out-of-order sequences SHOULD be auto-corrected by reordering. Severity: MAJOR (auto-correctable).
 
 #### 5.3.3 Data structure
 
@@ -1497,7 +1499,7 @@ Index lookup is O(k) where k is the length of the longest indexed pattern.
 
 #### 5.3.6 Frontier Translator integration (bidirectional)
 
-In the NL→BBP direction, the Frontier Translator MUST use the index as a recognition table when the source text contains a surface form present in the index for the source language: the Translator MUST emit the corresponding canonical BBP pattern rather than analysing the form compositionally. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token is non-conformant; the index mandates emitting `LIVING_ENTITY(9606) + ADJECTIVE(INFANT) + ADJECTIVE(BIOLOGICAL_FEMALE)`.
+In the NL→BBP direction, the Frontier Translator MUST use the index as a recognition table when the source text contains a surface form present in the index for the source language: the Translator MUST emit the corresponding canonical BBP pattern rather than analysing the form compositionally. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token is non-conformant; the index mandates emitting `LIVING_ENTITY(9606) + ADJECTIVE(嬰 INFANT) + ADJECTIVE(雌 BIOLOGICAL_FEMALE)`.
 
 The full 4-step NL→BBP decision hierarchy (direct identifier → index lookup → compositional decomposition → LITERAL block) is specified in §13.6.6 and governs the ordering relationship between index lookup and other resolution strategies.
 
@@ -1534,7 +1536,7 @@ The index grows automatically during Frontier Translator training: patterns that
 
 ### 5.5 Enumerated Registries (Class C)
 
-This section holds the frozen tables of the Class C meta-types (§2.3) and the code-point rule of MATH_VARIABLE (§5.5.8). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
+This section holds the frozen tables of the Class C meta-types (§2.3), the code-point rule of MATH_VARIABLE (§5.5.8) and the modifier precedence table (§5.5.10). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
 
 #### 5.5.1 TEMPORAL (0o63) Registry
 
@@ -1702,6 +1704,35 @@ The concept_id of a TYPE_PARAM token with flow=UNIT is an ID of this table: the 
 | 0x014 | `function` | function / closure / Fn (parameterized) |
 
 The source language fixes which entry a spelling maps to (the language column of §16.4); a type with no entry is a NAME_WORK.
+
+#### 5.5.10 Modifier Precedence Table
+
+The canonical modifier order of §5.3.2 needs to know the category of each modifier, and lexical identifiers carry no metadata. This frozen table assigns categories 1–4 to the ADJECTIVE and MODIFIER lexical identifiers (§5.6) that belong to them; every identifier not listed is category 5. It classifies identifiers that already exist and assigns no IDs; it is append-only like the registries.
+
+| Han | Identifier | Gloss | Category |
+|---|---|---|---|
+| 亞種 | 0x11B00C | subspecies | 1 taxonomic |
+| 變種 | 0x12C5B8 | variety | 1 taxonomic |
+| 品種 | 0x1220C4 | breed / cultivar | 1 taxonomic |
+| 配子 | 0x140E76 | GAMETE | 2 developmental |
+| 胚 | U+80DA | EMBRYO | 2 developmental |
+| 胎 | U+80CE | FETUS / larva | 2 developmental |
+| 新生 | 0x110D0C | NEONATE | 2 developmental |
+| 嬰 | U+5B30 | INFANT | 2 developmental |
+| 幼 | U+5E7C | JUVENILE | 2 developmental |
+| 成年 | 0x1101CF | ADULT | 2 developmental |
+| 衰老 | 0x439484 | SENESCENT | 2 developmental |
+| 種子 | 0x11B09A | SEED / spore | 2 developmental |
+| 苗 | U+82D7 | SEEDLING | 2 developmental |
+| 生長 | 0x110E32 | VEGETATIVE growth | 2 developmental |
+| 開花 | 0x13F11E | FLOWERING | 2 developmental |
+| 結實 | 0x11FE86 | FRUITING | 2 developmental |
+| 休眠 | 0x5ACD04 | DORMANT | 2 developmental |
+| 雄 | U+96C4 | BIOLOGICAL_MALE | 3 biological sex |
+| 雌 | U+96CC | BIOLOGICAL_FEMALE | 3 biological sex |
+| 滅絕 | 0x26505D | extinct as a reproducing population; with vital_status=ALIVE, FUNCTIONALLY_EXTINCT | 4 vital status |
+| 瀕危 | 0x7BBA95 | ENDANGERED | 4 vital status |
+| 入侵 | 0x27611D | INVASIVE | 4 vital status |
 
 ### 5.6 Lexical Identifiers — Han Code Points and Synthetic Words
 
@@ -4391,7 +4422,7 @@ The lexicalization index is a per-language table, published as part of the quart
 **The problem in concrete terms.** The BBP stream for "una bebé" is:
 
 ```
-[LIVING_ENTITY, Homo sapiens, SG, INDEF, ALIVE] + [ADJECTIVE, INFANT] + [ADJECTIVE, BIOLOGICAL_FEMALE]
+[LIVING_ENTITY, Homo sapiens, SG, INDEF, ALIVE] + [ADJECTIVE, 嬰 INFANT] + [ADJECTIVE, 雌 BIOLOGICAL_FEMALE]
 ```
 
 A Renderer without the index would produce "an infant female human being" — ontologically precise, communicatively unnatural. The index maps this pattern to "bebé" (ES), "baby girl" (EN), "bébé" (FR), "haurtxoa" (EU).
@@ -4437,7 +4468,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 **Bidirectionality.** The lexicalization index is used in both directions:
 
 - **BBP → NL (Renderer):** pattern matching selects the lexicalized form.
-- **NL → BBP (Frontier Translator):** when the Translator encounters a lexicalized form in the source language, the index guides it to emit the correct multi-token BBP composition rather than searching for a single dictionary entry. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token for "bebé" is incorrect; the index tells it to emit LIVING_ENTITY(9606) + ADJECTIVE(INFANT) + ADJECTIVE(BIOLOGICAL_FEMALE).
+- **NL → BBP (Frontier Translator):** when the Translator encounters a lexicalized form in the source language, the index guides it to emit the correct multi-token BBP composition rather than searching for a single dictionary entry. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token for "bebé" is incorrect; the index tells it to emit LIVING_ENTITY(9606) + ADJECTIVE(嬰 INFANT) + ADJECTIVE(雌 BIOLOGICAL_FEMALE).
 
 **Frontier Translator decision hierarchy — NL→BBP direction (normative).** When mapping a source-language lexeme or phrase to BBP, the Frontier Translator MUST apply the following priority order:
 
@@ -8112,6 +8143,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-8 | BBP-IR carries every field the Frontier Translator decides | §14.1, §14.2, §14.3 | NORMATIVE CHANGE: the IR had no field for Aktionsart and valency, which S-2 made per-use decisions of the Frontier Translator, nor for three other wire fields: natural_gender (§2.3), the NUM_BLOCK kind (§10.2) and the EXECUTABLE flag (§10.3.1). The deterministic Compiler therefore had no source for them. The Action Object gains `aktionsart` and `valency`, the Entity Object `natural_gender`, `num_kind` and `executable`, each only for the meta-types that use it and defaulting to the zero code; the Compiler copies them and never infers them. The §14.3 example shows them (wire values unchanged). Author decision of 2026-12-06. |
 | N-9 | TYPE_PARAM registry of universal code types | §2.3, §5.0, §5.5.9 (new), §13.2.1 E14, §14.1, §16.4, §16.6, §16.7.2 | NORMATIVE CHANGE: the 20 universal code types of §16.4 were written `[MODIFIER, FEATURES=I32_TYPE]` or `[TYPE_PARAM, FEATURES=I32_TYPE]`, putting identity in FEATURES through an undefined "code-type vocabulary page" while MODIFIER had become a Han-identifier type. They are now a frozen registry (§5.5.9, ID = old payload + 1, ID 0 invalid) keyed in the LEMMA concept_id of TYPE_PARAM, which moves from Class B to Class C; the base type of a TYPE_EXPR is a TYPE_PARAM entry; a TYPE_PARAM type variable (flow=LITERAL) has concept_id 0; user-defined types are REFERENCE or NAME_WORK tokens. Axiom E14 and every example are rewritten accordingly. Closes the TYPE_PARAM part of the deferred identity-in-FEATURES item. Author decision of 2026-12-06. |
 | N-10 | Identity of question words, annotations and opaque node kinds | §6.5, §13.2.1 E12, §16.3, §16.5, §16.8.2, App F | NORMATIVE CHANGE: three constructs still carried identity in FEATURES. Question words were a PRONOUN FEATURES code (0=who … 5=why), annotations such as `@staticmethod` a MODIFIER FEATURES code, and the AST_OPAQUE node_kind a DICT_WORD with a FEATURES code from a code vocabulary (with VOCAB_PAGE, retired, as the stated mechanism); App F also wrote an ADJECTIVE as "FEATURES = dict_id". Question words are now the PRONOUN lexical identifier (誰, 什麼, 哪裡, 何時, 怎麼, 為何) with determiner=INTERROGATIVE; annotations the MODIFIER lexical identifier (靜 for static); App F uses ADJECTIVE 質; the node_kind is always a NAME_WORK LITERAL with the construct name in the source language (an opaque construct is not universal). Standard-library names use Class A NAME_WORK entries instead of VOCAB_PAGE. Also FIX: two LITERAL padding counts in §16.3/§16.8.2 now pad to 8 bytes. Author decision of 2026-12-06. |
+| N-11 | Modifier Precedence Table | §5.2.3, §5.3.2, §5.5, §5.5.10 (new), §13.6.6 | NORMATIVE CHANGE: the canonical modifier order (§5.3.2) and rules V-MOD-ORDER and V-LIVING-5 depended on knowing whether a modifier is taxonomic, developmental, biological sex or vital status — metadata a lexical dictionary used to hold and Han identifiers do not carry, so the rules could not be enforced and the lexicalization index (an exact sequence match) lost its determinism. A frozen table (§5.5.10) now assigns categories 1–4 to 22 ADJECTIVE/MODIFIER Han identifiers (亞種, 變種, 品種; 配子 … 休眠; 雄, 雌; 滅絕, 瀕危, 入侵); every other identifier is category 5; within a category the order is ascending concept_id. The glossed names of §5.2.3 now show their Han identifier; FUNCTIONALLY_EXTINCT is 滅絕 on a taxon with vital_status=ALIVE. Category 1 is included because the same rule needs it. Author decision of 2026-12-06. |
 
 ### Changelog (r40 → r41)
 
