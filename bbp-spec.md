@@ -1588,11 +1588,11 @@ The registries below identify **operations and concepts, not glyphs**. One glyph
 | 0x003 | `neg` | op | 1 | Additive inverse (unary minus) | yes | arith1.unary_minus | − - |
 | 0x004 | `mul` | op | 2 | Product of two numbers | yes | arith1.times | × * · |
 | 0x005 | `div_true` | op | 2 | Exact quotient; integer operands promote to NUM_FRACTION or NUM_REAL (§10.4.2); divisor 0 → DIVISION_BY_ZERO | yes | arith1.divide | ÷ / |
-| 0x006 | `div_trunc` | op | 2 | Integer quotient rounded toward zero (C, Rust, Zig `/` on integers) | yes | integer1.quotient | / |
-| 0x007 | `div_floor` | op | 2 | Integer quotient rounded toward −∞ (Python `//`) | yes | — | // |
-| 0x008 | `rem_trunc` | op | 2 | Remainder with the sign of the dividend: a − b·div_trunc(a, b) | yes | integer1.remainder | % |
-| 0x009 | `mod_floor` | op | 2 | Remainder with the sign of the divisor: a − b·div_floor(a, b) | yes | — | % mod |
-| 0x00A | `pow` | op | 2 | Exponentiation; v1.0 evaluates integer exponents ≥ 0 only | yes | arith1.power | ^ ** |
+| 0x006 | `div_trunc` | op | 2 | Integer quotient rounded toward zero (C, Rust, Zig `/` on integers); divisor 0 → DIVISION_BY_ZERO | yes | integer1.quotient | / |
+| 0x007 | `div_floor` | op | 2 | Integer quotient rounded toward −∞ (Python `//`); divisor 0 → DIVISION_BY_ZERO | yes | — | // |
+| 0x008 | `rem_trunc` | op | 2 | Remainder with the sign of the dividend: a − b·div_trunc(a, b); divisor 0 → DIVISION_BY_ZERO | yes | integer1.remainder | % |
+| 0x009 | `mod_floor` | op | 2 | Remainder with the sign of the divisor: a − b·div_floor(a, b); divisor 0 → DIVISION_BY_ZERO | yes | — | % mod |
+| 0x00A | `pow` | op | 2 | Exponentiation; v1.0 evaluates integer exponents ≥ 0 only, with 0^0 = 1; any other exponent → UNSUPPORTED | yes | arith1.power | ^ ** |
 | 0x010 | `eq` | relation | 2 | Equality of values | no | relation1.eq | = == |
 | 0x011 | `ne` | relation | 2 | Inequality of values | no | relation1.neq | ≠ != |
 | 0x012 | `lt` | relation | 2 | Less than | no | relation1.lt | < |
@@ -2411,9 +2411,15 @@ Error codes:
   0x1 = OVERFLOW
   0x2 = UNDERFLOW
   0x3 = DOMAIN_ERROR        (e.g. sqrt of negative in real domain)
-  0x4 = UNDEFINED           (e.g. 0⁰, ∞−∞, 0/0)
-  0x5 = UNSUPPORTED         (the expression uses a registry entry or an operand
-                             form that v1.0 does not evaluate, §5.5.3)
+  0x4 = UNDEFINED           (no defined value: ∞−∞, an operation on NaN, or a
+                             MATH_VARIABLE / MATH_FUNCTION with no bound value,
+                             §10.4.1)
+  0x5 = UNSUPPORTED         (the expression uses a registry entry, or an operand
+                             form of an executable entry, that v1.0 does not
+                             evaluate, §5.5.3)
+
+  Any division or remainder whose divisor is 0 — including 0/0, in every
+  division and remainder operator — is DIVISION_BY_ZERO; 0^0 evaluates to 1.
   0x6-0xF = reserved
 ```
 
@@ -2440,7 +2446,7 @@ J3: A MATH_ERROR token MUST contain a valid REFERENCE backpointer to a
     SEVERITY: CRITICAL (error)
 
 J4: For NUM_FRACTION results: denominator field (FEATURES bits 15–0) MUST NOT
-    be zero. The runtime MUST emit MATH_ERROR(UNDEFINED) rather than a
+    be zero. The runtime MUST emit MATH_ERROR(DIVISION_BY_ZERO) rather than a
     zero-denominator fraction.
     SEVERITY: CRITICAL (error)
 
@@ -8147,6 +8153,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-12 | ONTOLOGY_VERSION: major.minor on the wire, quarterly label informative | §11.3, §13.6.1, §13.6.5, §13.6.6 | NORMATIVE CHANGE: §13.6.1 required the 12-bit major.minor payload of ONTOLOGY_VERSION (§11.3, Axiom Group H) to "reference" a `YYYY-QN` dictionary version, with no mapping between the two. Now `major.minor` is the normative version and the only one encoded; `YYYY-QN` is an informative release label; each release states both. A release that adds entries or annotations increments minor; one that changes an existing assignment (only through a migration table) increments major. `trained_on_dict_version` uses major.minor. The lexicalization index shares the label but its version is informational (as §5.3.7 already said), no longer "covered" by ONTOLOGY_VERSION. Author decision of 2026-12-06. |
 | S-4 | Frontier Translator hierarchy: lexicalization index first | §5.3.6, §13.6.6 | SEMANTICS SHIFT: the NL→BBP hierarchy tried a direct identifier before the lexicalization index. With the Han lexical core almost every lexeme has a direct identifier, so the index was unreachable and the hierarchy contradicted its own example ("bebé" must be LIVING_ENTITY(9606) + 嬰 + 雌, not one DICT_WORD). The order is now index lookup → direct identifier → composition → LITERAL. Why: the index is the curated list of lexemes that BBP expresses as compositions, so it must win over a generic identifier (author decision of 2026-12-06). |
 | N-13 | 23-bit synthetics: strict square of ranks | §5.6.2, §5.6.3 | NORMATIVE CHANGE: a 23-bit field holds values up to 0x110000 + 7,274,495 while 2,697² = 7,273,809, so 687 values decode to pairs (0..686, 2,697). The validity rule accepted them (ranks below the table length, value inside the field) while the capacity table said usable ranks are ≤ 2,696, so two validators could disagree on the same token. Now a synthetic with a rank beyond its field's usable ranks is CRITICAL; the usable space of each field is the full square of its usable ranks. Author decision of 2026-12-06. |
+| S-5 | Runtime error codes: one code per case | §5.5.4, §10.3.2, §10.3.3 J4 | SEMANTICS SHIFT: the same event had two codes — J4 required UNDEFINED for a zero denominator while `div_true` required DIVISION_BY_ZERO, and 0/0 and 0⁰ were listed as UNDEFINED although `pow` evaluates integer exponents ≥ 0 — and UNDEFINED and UNSUPPORTED overlapped for unbound variables. Now: any division or remainder by 0, including 0/0 and in every division and remainder operator, is DIVISION_BY_ZERO; 0^0 = 1 (the convention of programming languages and IEEE 754 pow); a MATH_VARIABLE or MATH_FUNCTION with no bound value is UNDEFINED, as §10.4.1 already said; UNSUPPORTED covers only registry entries, or operand forms of executable entries, that v1.0 does not evaluate. Why: a deterministic runtime needs exactly one result per input (author decision of 2026-12-06). |
 
 ### Changelog (r40 → r41)
 
