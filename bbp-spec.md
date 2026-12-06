@@ -592,17 +592,21 @@ LEMMA [63:32] — Entity Token (gender-extended layout: DICT_WORD, NAME_PERSON, 
   bits 22- 0  : concept_id (23b)     →  2²³ = 8,388,608 IDs per meta-type slot
 ```
 
-**Meta-type ontological taxonomy (normative).** All meta-types belong to one of two ontological classes. The class is determined at parse time from the meta-type field alone (LEMMA bits 30–25); no additional context is required.
+**Meta-type ontological taxonomy (normative).** All meta-types belong to one of three ontological classes. The class is determined at parse time from the meta-type field alone (LEMMA bits 30–25); no additional context is required.
 
 **Class A — Referential meta-types.** The `concept_id` field (LEMMA bits 24–0 or 22–0 for gender-extended variants) is a pointer into the BBP dictionary. The Compiler MUST create and maintain dictionary entries for these types; the parser resolves meaning by dictionary lookup. A referential token without a dictionary entry is a CRITICAL error.
 
-Members: `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07); all `NAME_*` (0o30–0o37); all `SCI_*` except `LIVING_ENTITY` (0o40–0o45, 0o47 deferred); all `LANG_*` (0o50–0o57); all Group 5–6 UETs that carry a concept referencing an external entry.
+Members: `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07); all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–0o45); all `LANG_*` (0o50–0o56).
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `LIVING_ENTITY` (0o46), and any future meta-type explicitly designated self-descriptive in its defining section.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
-This distinction MUST be respected by all implementations. A parser encountering a self-descriptive meta-type MUST NOT attempt a dictionary lookup for the concept_id field — the field does not contain a dictionary ID. The BBP-IR representation of self-descriptive tokens encodes their structural fields explicitly, not as a dictionary reference. The class hierarchy is detailed in §5.0.
+**Class C — Enumerated meta-types.** The `concept_id` field is an index into a table frozen in this specification. The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error. Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
+
+Members: `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TEMPORAL` (0o63), `MODAL` (0o64). Their tables are in §5.5.
+
+These distinctions MUST be respected by all implementations. A parser encountering a self-descriptive or enumerated meta-type MUST NOT attempt a dictionary lookup for the concept_id field — the field does not contain a dictionary ID. The BBP-IR representation of self-descriptive tokens encodes their structural fields explicitly, not as a dictionary reference. The class hierarchy is detailed in §5.0.
 
 **Validator rule (V-METATYPE-CLASS):** A meta-type present in the binary stream whose class is not declared in the specification MUST be treated as `UNKNOWN` (0o77) by the parser. Downstream processors MUST NOT attempt to interpret the LEMMA bits of an UNKNOWN token as either a concept_id or a structured descriptor. Severity: CRITICAL.
 
@@ -1110,19 +1114,16 @@ The CLF token is a standard Entity Token whose LEMMA references the classifier a
 
 ### 5.0 Meta-Type Ontological Classes
 
-The 64-slot meta-type space (LEMMA bits 30–25) is partitioned into two ontological classes as defined in §2.3: **referential** (Class A) and **self-descriptive** (Class B). This partition governs Compiler behavior (dictionary entry creation), parser behavior (lookup vs. direct bit interpretation), and BBP-IR representation (concept reference vs. explicit field encoding) for every token in the system.
+The 64-slot meta-type space (LEMMA bits 30–25) is partitioned into three ontological classes as defined in §2.3: **referential** (Class A), **self-descriptive** (Class B) and **enumerated** (Class C). This partition governs Compiler behavior (dictionary entry creation), parser behavior (dictionary lookup, direct bit interpretation, or frozen-table lookup), and BBP-IR representation (concept reference, explicit field encoding, or registry name) for every token in the system.
 
-Each meta-type section below MUST state its class explicitly. A meta-type section that omits the class declaration is a **specification error**. Implementations MUST NOT infer the class from token structure or heuristics — the class is normatively declared in the defining section.
-
-**Class declaration format (normative):** Each meta-type section MUST include a line of the form:
-> *Ontological class: Referential (Class A)* or *Ontological class: Self-descriptive (Class B)*
-
-The canonical member assignments are:
+The class of every meta-type is declared normatively in the table below; this table is the single declaration of record. Implementations MUST NOT infer the class from token structure or heuristics. A meta-type added in a future revision MUST be added to this table in the same revision.
 
 | Class | Canonical members |
 |-------|---------|
-| Referential (Class A) | DICT_WORD, ADJECTIVE, ADVERB, PRONOUN, MODIFIER, all NAME_*, all SCI_* except LIVING_ENTITY, all LANG_*, Group 5–6 UETs with external concept references |
-| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_COMPLEX, LIVING_ENTITY, and any future meta-type explicitly designated self-descriptive in its section |
+| Referential (Class A) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07); NAME_PERSON, NAME_PLACE, NAME_ORG, NAME_BRAND, NAME_WORK, NAME_EVENT (0o30–0o35); SCI_BIOLOGY, SCI_TAXONOMY, SCI_CHEMISTRY, SCI_PHYSICS, SCI_ASTRONOMY, SCI_MEDICINE (0o40–0o45); LANG_HUMAN, LANG_COMPILED, LANG_INTERPRETED, LANG_WEB, LANG_QUERY, LANG_MARKUP, LANG_MACHINE (0o50–0o56) |
+| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL (0o10–0o16); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26), TYPE_PARAM (0o27); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
+| Enumerated (Class C) | MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TEMPORAL (0o63), MODAL (0o64) |
+| Reserved (no class) | 0o17, 0o36, 0o37, 0o47, 0o57 — MUST NOT appear in a stream |
 
 **Validator rule (V-METATYPE-CLASS — restatement):** Defined in §2.3. Any meta-type present in a binary stream whose class is not declared in this specification MUST be treated as `UNKNOWN` (0o77). Severity: CRITICAL.
 
@@ -1139,6 +1140,7 @@ The canonical member assignments are:
 | 4 | 0o04 | CONJUNCTION | Coordinating / subordinating connectors |
 | 5 | 0o05 | INTERJECTION | Exclamations, discourse markers |
 | 6 | 0o06 | QUANTIFIER | "Many", "few", "all", "none", "each" |
+| 7 | 0o07 | MODIFIER | Generic modifier attached to a head token (§6.1, §5.3) |
 
 
 **Interrogative pronouns** ("who", "what", "where", "when", "how", "why") use meta-type PRONOUN (0o01) with determiner=INTERROGATIVE (0x6). See Section 6.5 for examples.
@@ -1516,7 +1518,7 @@ The index grows automatically during Frontier Translator training: patterns that
 7. Empty blocks (START immediately followed by END with no intervening content) are **invalid**. Parsers SHOULD discard them with a warning.
 8. A LITERAL token whose byte_length is 0 is **invalid**. Use UNIT for contentless tokens.
 9. An EVIDENTIAL UET (0o65) MUST immediately precede a UAT. An EVIDENTIAL not followed by a UAT is invalid.
-10. A TEMPORAL UET (0o63) with function=ASPECT_FINE MUST immediately precede a UAT (or an EVIDENTIAL+UAT pair). See Section 6.7.
+10. A TEMPORAL UET (0o63) whose concept_id is an ASPECT_FINE value (0x010–0x018, §5.5.1) MUST immediately precede a UAT (or an EVIDENTIAL+UAT pair). See Section 6.7.
 11. A HYPOTHESIS UET (0o70) SHOULD use flow=START/END to delimit the hypothesized proposition. A HYPOTHESIS with flow=UNIT is valid for single-token hypotheses.
 12. A CONCLUSION UET (0o71) SHOULD be preceded by at least one EVIDENCE (0o73) block or INFERENCE_STEP (0o75) in the same reasoning scope. Absence triggers a MINOR warning (not an error — conclusions from implicit reasoning are valid but flagged).
 13. A RETRACTION UET (0o72) MUST be followed by a REFERENCE UET (0o61) whose FEATURES points to the retracted HYPOTHESIS or CONCLUSION. A RETRACTION not followed by a REFERENCE is invalid.
@@ -1527,6 +1529,41 @@ The index grows automatically during Frontier Translator training: patterns that
 18. A PRESUPPOSITION UET (0o67) MUST use flow=START/END to delimit the presupposed proposition. A PRESUPPOSITION with flow=UNIT is invalid — a presupposition with no propositional content is structurally meaningless. The first child token of a PRESUPPOSITION block MUST NOT be a UAT; the block encodes a proposition, not a bare predicate.
 19. A PRESUPPOSITION block SHOULD precede the proposition that triggers it (the assertion that carries the presupposition). A PRESUPPOSITION appearing after its trigger proposition is valid but triggers a MINOR warning.
 20. A PRESUPPOSITION with `projection=PROJECTS` MUST NOT be nested inside a CONDITIONAL block that explicitly models a presupposition-cancelling context (e.g., "I don't know whether she stopped working" — the factive presupposition is suspended). Use `projection=HOLES` in such contexts.
+
+### 5.5 Enumerated Registries (Class C)
+
+This section holds the frozen tables of the Class C meta-types (§2.3). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
+
+#### 5.5.1 TEMPORAL (0o63) Registry
+
+| ID | Canonical name | Meaning | Example markers |
+|----|----------------|---------|-----------------|
+| 0x001 | `WHEN` | The governed clause locates the event in time (point or interval) | cuando, when |
+| 0x002 | `WHILE` | Temporal overlap between the two events | mientras, while |
+| 0x003 | `BEFORE` | The governed clause's event follows the main event | antes de que, before |
+| 0x004 | `AFTER` | The governed clause's event precedes the main event | después de que, after |
+| 0x005 | `DURING` | The main event is contained in the governed interval | durante, during |
+| 0x010 | `EXPERIENTIAL` | ASPECT_FINE: the event has been experienced at least once | Mandarin 过 |
+| 0x011 | `INCOATIVE` | ASPECT_FINE: onset of the event | Mandarin 起来, Spanish ponerse a |
+| 0x012 | `CESSATIVE` | ASPECT_FINE: end of the event | dejar de |
+| 0x013 | `ITERATIVE` | ASPECT_FINE: repeated event | volver a |
+| 0x014 | `SEMELFACTIVE` | ASPECT_FINE: single instance of an iterable event | — |
+| 0x015 | `RESULTATIVE` | ASPECT_FINE: resulting state is relevant | Mandarin 了, Spanish ya |
+| 0x016 | `PROSPECTIVE` | ASPECT_FINE: event is imminent | a punto de, about to |
+| 0x017 | `CONTINUATIVE` | ASPECT_FINE: event continues | seguir + gerund, Mandarin 着 |
+| 0x018 | `HABITUAL` | ASPECT_FINE: event recurs habitually | soler |
+
+The ASPECT_FINE values 0x010–0x018 are the `fine_aspect` values of BBP-IR (§14.2), in the same order. A TEMPORAL token carrying one of them is a bound modifier (§6.7); a TEMPORAL token carrying 0x001–0x005 opens a temporal clause block (§12.0.2).
+
+#### 5.5.2 MODAL (0o64) Registry
+
+| ID | Canonical name | Meaning | Example markers |
+|----|----------------|---------|-----------------|
+| 0x001 | `POSSIBLY` | Epistemic or circumstantial possibility | quizás, possibly |
+| 0x002 | `NECESSARILY` | Necessity | necesariamente, necessarily |
+| 0x003 | `PROBABLY` | Probability | probablemente, probably |
+| 0x004 | `EXCEPTIVE` | Combined with CONDITIONAL: the condition is a sole exception | a menos que, unless |
+| 0x005 | `PROPORTIONAL` | Proportional correlation between two clauses | cuanto más… más, the more… the more |
 
 ---
 
@@ -7698,6 +7735,8 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-3 | Test-vector arithmetic | App D.4, App H.1.3 | FIX: EV-1 Token 1 placed tense and subject at the pre-BBP-64 bit positions (bits 7 and 4); they are now at bits 16–15 and 14–12, with the 3-bit system field at 30–28 (§3.1). H.1.3: meta-type 0x3F with concept_id 0x1FFFFFF yields LEMMA 0x7FFFFFFF, not 0x7FE00000. |
 | C-4 | Dangling cross-references repointed | §1.3, §1.12, §4.8, §5.1, §12.7, §13.2.1, §15.3, §15.5, App H | FIX: references to sections that no longer exist are repointed to the sections that hold the content: CLF auxiliary tokens §4.11 → §4.12; TAM §3.3.2–3.3.6 → §3.4/§3.6; transitivity §3.3.1 → §3.2; ditransitive §3.3.7 (BBP-32 pair table) → §3.7; evidentiality §6.7.2 → §3.8; VOICE_EXT §6.7.4 → §3.5; CLUSIVITY §6.7.5 → §3.9; TOPICAL §4.5.1 → §4.5; compositional generalization benchmark "Appendix H.8" → §15.5.5 (where its procedure and threshold are defined). Two lost headings restored without content change: §13.3 Compiler (its body had been left under Axiom Group K) and App H.2 SIMD Decoding Throughput (its metrics followed H.1.3 headless). References to the removed §2.8 subsections dropped. |
 | C-5 | Registry and rule hygiene | §5.4, §11.5, §13.2.1, §16.2, §16.7, §16.8, §16.12, App G | FIX: §5.4 had two rules numbered 3; rules renumbered 1–20. §11.5 declared 0x080–0x08F both Programming and Reserved; the Reserved row is removed (§16.2 assigns 0x087–0x088 and reserves 0x089–0x08F). The programming construct count is unified to the 41 constructs actually defined (96–136) in a 48-slot range 0x060–0x08F (§11.5, §16.2, §16.7, §16.8, App G previously said 24, 32 or 38). Axiom Group J, defined in §10.3.3, is now listed in the §13.2.1 axiom index. §16.12 repeated Axiom Group E but only up to E12; the copy is replaced by a pointer to the single normative copy (E1–E16) in §13.2.1. |
+| C-6 | Complete ontological class declarations | §2.3, §5.0, §5.1 | FIX: the class lists of §2.3 and §5.0 disagreed (§5.0 omitted CONJUNCTION, INTERJECTION, QUANTIFIER), left 21 catalog meta-types without a class (NUM_ORDINAL, NUM_CARDINAL, Group 2, most of Group 6, Group 7, UNKNOWN) — formally UNKNOWN under V-METATYPE-CLASS — and no section carried the mandated per-section declaration line. The §5.0 table is now the single declaration of record and lists every slot, including the reserved ones; the vague clause "Group 5–6 UETs with external concept references" is removed. MODIFIER (0o07), used throughout §5.3 and §6.1, is added to the §5.1 catalog. |
+| N-1 | Ontological Class C — Enumerated | §2.3, §5.0, §5.5 (new) | NORMATIVE CHANGE: third class for meta-types whose concept_id indexes a table frozen in the specification (no growing dictionary, no Compiler entry creation, append-only, ID 0 invalid). Members: MATH_CONSTANT, MATH_OPERATOR, MATH_FUNCTION, MATH_SET, TEMPORAL, MODAL. New §5.5 holds the TEMPORAL registry (WHEN, WHILE, BEFORE, AFTER, DURING and the nine ASPECT_FINE values of §14.2) and the MODAL registry (POSSIBLY, NECESSARILY, PROBABLY, EXCEPTIVE, PROPORTIONAL); §5.4 rule 10 now identifies ASPECT_FINE by its TEMPORAL concept_id. Class B gains the structural meta-types (MATH_VARIABLE, MATH_EXPRESSION, TYPE_*, DISAMBIGUATION, REFERENCE, CONDITIONAL, EVIDENTIAL, CONTROL, PRESUPPOSITION, Group 7, UNKNOWN); NUM_ORDINAL and NUM_CARDINAL take the NUM_NATURAL layout; LEMMA bits below the meta-type of a Class B member whose section defines no layout are reserved and MUST be 0. CONTROL is Class B because its LEMMA carries no identity (its payload registry lives in FEATURES, §11.5). |
 
 ### Changelog (r40 → r41)
 
