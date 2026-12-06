@@ -596,15 +596,15 @@ LEMMA [63:32] — Entity Token (gender-extended layout: DICT_WORD, NAME_PERSON, 
 
 **Class A — Referential meta-types.** The `concept_id` field (LEMMA bits 24–0 or 22–0 for gender-extended variants) is a pointer into the BBP dictionary. The Compiler MUST create and maintain dictionary entries for these types; the parser resolves meaning by dictionary lookup. A referential token without a dictionary entry is a CRITICAL error.
 
-Members: `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07); all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–0o45); all `LANG_*` (0o50–0o56).
+Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–0o45); all `LANG_*` (0o50–0o56).
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
 Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
-**Class C — Enumerated meta-types.** The `concept_id` field is an index into a table frozen in this specification. The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error. Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
+**Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error. Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
-Members: `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TEMPORAL` (0o63), `MODAL` (0o64). Their tables are in §5.5.
+Members: the lexical meta-types `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07) and the `verb_id` of every Action Token (identifiers defined in §5.6); `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TEMPORAL` (0o63), `MODAL` (0o64) (tables in §5.5).
 
 These distinctions MUST be respected by all implementations. A parser encountering a self-descriptive or enumerated meta-type MUST NOT attempt a dictionary lookup for the concept_id field — the field does not contain a dictionary ID. The BBP-IR representation of self-descriptive tokens encodes their structural fields explicitly, not as a dictionary reference. The class hierarchy is detailed in §5.0.
 
@@ -1120,9 +1120,9 @@ The class of every meta-type is declared normatively in the table below; this ta
 
 | Class | Canonical members |
 |-------|---------|
-| Referential (Class A) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07); NAME_PERSON, NAME_PLACE, NAME_ORG, NAME_BRAND, NAME_WORK, NAME_EVENT (0o30–0o35); SCI_BIOLOGY, SCI_TAXONOMY, SCI_CHEMISTRY, SCI_PHYSICS, SCI_ASTRONOMY, SCI_MEDICINE (0o40–0o45); LANG_HUMAN, LANG_COMPILED, LANG_INTERPRETED, LANG_WEB, LANG_QUERY, LANG_MARKUP, LANG_MACHINE (0o50–0o56) |
+| Referential (Class A) | NAME_PERSON, NAME_PLACE, NAME_ORG, NAME_BRAND, NAME_WORK, NAME_EVENT (0o30–0o35); SCI_BIOLOGY, SCI_TAXONOMY, SCI_CHEMISTRY, SCI_PHYSICS, SCI_ASTRONOMY, SCI_MEDICINE (0o40–0o45); LANG_HUMAN, LANG_COMPILED, LANG_INTERPRETED, LANG_WEB, LANG_QUERY, LANG_MARKUP, LANG_MACHINE (0o50–0o56) |
 | Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL (0o10–0o16); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26), TYPE_PARAM (0o27); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
-| Enumerated (Class C) | MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TEMPORAL (0o63), MODAL (0o64) |
+| Enumerated (Class C) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07) and the verb_id of Action Tokens (§5.6); MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TEMPORAL (0o63), MODAL (0o64) |
 | Reserved (no class) | 0o17, 0o36, 0o37, 0o47, 0o57 — MUST NOT appear in a stream |
 
 **Validator rule (V-METATYPE-CLASS — restatement):** Defined in §2.3. Any meta-type present in a binary stream whose class is not declared in this specification MUST be treated as `UNKNOWN` (0o77). Severity: CRITICAL.
@@ -1564,6 +1564,58 @@ The ASPECT_FINE values 0x010–0x018 are the `fine_aspect` values of BBP-IR (§1
 | 0x003 | `PROBABLY` | Probability | probablemente, probably |
 | 0x004 | `EXCEPTIVE` | Combined with CONDITIONAL: the condition is a sole exception | a menos que, unless |
 | 0x005 | `PROPORTIONAL` | Proportional correlation between two clauses | cuanto más… más, the more… the more |
+
+
+### 5.6 Lexical Identifiers — Han Code Points and Synthetic Words
+
+The lexical meta-types (DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER) and the `verb_id` of every Action Token identify their concept by a **Han ideograph** or by a **two-character Han word**. The identifier is computed, not looked up in a dictionary: a decoder needs only the Valid Han List below and the frozen rank table (Appendix K). The field is the whole concept_id or verb_id: 23 bits for the gender-extended DICT_WORD, PRONOUN and ADJECTIVE (§2.3), 25 bits for the other lexical meta-types and for verb_id.
+
+**Why Han.** Chinese writing is isolating (a character carries no inflection, so it is already a bare lemma) and high-context (a dense concept with minimal grammatical marking). BBP supplies exactly what the character leaves implicit — case, number, tense, aspect, evidentiality, person — in FEATURES and bound modifiers. The Frontier Translator makes that context explicit once, at the boundary.
+
+#### 5.6.1 Identifier space
+
+| Value v | Meaning |
+|---|---|
+| v < 0x110000, v in the Valid Han List | The Unicode code point of one Han ideograph |
+| v < 0x110000, v not in the list | Invalid (CRITICAL) |
+| v ≥ 0x110000 | Synthetic two-character word (§5.6.2) |
+
+**Valid Han List (Unicode 18.0).** The 11 CJK Unified Ideographs blocks 3400–4DBF, 4E00–9FFF, 20000–2A6DF, 2A700–2B73F, 2B740–2B81F, 2B820–2CEAF, 2CEB0–2EBEF, 2EBF0–2EE5F, 30000–3134F, 31350–323AF, 323B0–3347F; the 12 unified ideographs of the compatibility block FA0E, FA0F, FA11, FA13, FA14, FA1F, FA21, FA23, FA24, FA27, FA28, FA29; and U+3007 〇 (IDEOGRAPHIC NUMBER ZERO, which is Ideographic but not Unified_Ideograph and is needed for numerals such as 二〇二六). Encoders MUST emit only code points assigned in their Unicode version. Decoders MUST accept every value inside the listed blocks, including the few code points not yet assigned, and preserve them unchanged. New blocks are added to the list only by a revision of this specification; a code point once valid stays valid (Unicode encoding stability).
+
+#### 5.6.2 Synthetic two-character words
+
+A value v ≥ 0x110000 encodes the pair (A, B) of 0-based ranks of its first and second character in `tables/han-rank-v1.txt` (Appendix K) by Szudzik pairing:
+
+```
+encode:  z = B² + A        if A < B
+         z = A² + A + B    otherwise
+         v = 0x110000 + z
+
+decode:  z = v − 0x110000
+         s = isqrt(z),  r = z − s²
+         (A, B) = (r, s)        if r < s
+                  (s, r − s)    otherwise
+```
+
+`isqrt` is the exact integer square root; floating-point square roots are not exact at this magnitude and MUST NOT be used. Pairs with max(A, B) < N fill exactly [0, N²) for every N, so the 23-bit space is a prefix of the 25-bit space and appending entries to the table never moves an existing ID.
+
+| Field | Usable ranks | Reason |
+|---|---|---|
+| 23 bits | max(A, B) ≤ 2,696 | (2²³ − 0x110000) has integer square root 2,697 |
+| 25 bits | max(A, B) ≤ 5,412 | table length (5,413); the field would allow up to 5,694 |
+
+A synthetic whose decoded rank is not below the table length, or whose value exceeds the field, is invalid (CRITICAL).
+
+#### 5.6.3 Encoder rules
+
+1. **One ideograph per token where possible.** Grammatical information goes in FEATURES and bound modifiers (§6.7); lexical nuance goes in MODIFIER tokens and compositional patterns (§5.3).
+2. **A synthetic denotes the lexicalised word.** The encoder emits a synthetic if and only if the two characters are meant as one lexical word and both ranks fit the field: 東西 as one word means 'thing', while the two tokens 東 + 西 mean 'east and west'; 矛盾 means 'contradiction', not spear + shield. The decision is semantic and is made by the Frontier Translator; word lists are advisory, never a validity condition. Words of three or more characters, or with a character outside the usable ranks, are sequences of tokens (head + MODIFIER tokens, §5.3).
+3. **Script and normalisation.** Traditional forms are used. Simplified text is converted to traditional at word level before encoding, never character by character (发 → 發 or 髮 depends on the word). Input is NFC-normalised; variation selectors are dropped; compatibility ideographs other than the 12 listed are replaced by their canonical equivalent. Variant characters are not folded: each code point keeps its own identity.
+4. **Polysemy.** A character is a broad concept core (§1.4). Senses are resolved by structural context and, where the language lexicalises them, by compounds (打 'hit' vs 打電話 'make a phone call'); the identifier does not carry a sense number.
+
+#### 5.6.4 Equality
+
+Two lexical tokens have the same written form if and only if their expansions to characters are equal (a synthetic expands to its two characters). A synthetic and the two-token sequence of the same characters have the same written form but different lexical meaning; this difference is intended (§5.6.3, rule 2).
 
 ---
 
@@ -7781,6 +7833,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-1 | Ontological Class C — Enumerated | §2.3, §5.0, §5.5 (new) | NORMATIVE CHANGE: third class for meta-types whose concept_id indexes a table frozen in the specification (no growing dictionary, no Compiler entry creation, append-only, ID 0 invalid). Members: MATH_CONSTANT, MATH_OPERATOR, MATH_FUNCTION, MATH_SET, TEMPORAL, MODAL. New §5.5 holds the TEMPORAL registry (WHEN, WHILE, BEFORE, AFTER, DURING and the nine ASPECT_FINE values of §14.2) and the MODAL registry (POSSIBLY, NECESSARILY, PROBABLY, EXCEPTIVE, PROPORTIONAL); §5.4 rule 10 now identifies ASPECT_FINE by its TEMPORAL concept_id. Class B gains the structural meta-types (MATH_VARIABLE, MATH_EXPRESSION, TYPE_*, DISAMBIGUATION, REFERENCE, CONDITIONAL, EVIDENTIAL, CONTROL, PRESUPPOSITION, Group 7, UNKNOWN); NUM_ORDINAL and NUM_CARDINAL take the NUM_NATURAL layout; LEMMA bits below the meta-type of a Class B member whose section defines no layout are reserved and MUST be 0. CONTROL is Class B because its LEMMA carries no identity (its payload registry lives in FEATURES, §11.5). |
 | N-2 | §6.7 Bound Modifier Tokens and §8.5 Extended Reference restored | §6.7 (restored), §8.5 (restored), §3.8, §14.2, App D.4 | NORMATIVE CHANGE (restoration): both sections were cited throughout (§1.6, §3.6, §5.1, §5.4, §12, §13.2.1, glossary, App B) but missing. They are rebuilt from the normative text already present (§1.6, §3.8, §5.4 rules 9–10, §14.2 Compiler mapping, Axioms B7–B11, C5, H_EXT3, App D.5, glossary). New content, required to make the restored text complete: the EVIDENTIAL token layout (value in FEATURES bits 5–2; LITERAL block for EV_OTHER_LITERAL with the value on the END token), the rule that the EVIDENTIAL bound modifier and the UAT's bits 5–2 carry the same value (validator rule V-EV-MATCH; the double encoding is kept by decision of the author), and the fine-aspect token as a TEMPORAL token with an ASPECT_FINE concept_id. Vector EV-1 (D.4) now uses the defined layout (FEATURES 0x0000001C) and its UAT carries the matching evidential bits. |
 | N-3 | Frozen Han rank table and provenance | App K (new), `tables/han-rank-v1.txt`, `tools/han-rank/` | NEW (normative artefact): the rank table used by synthetic lexical IDs — the 5,413 Unihan T1 ideographs ordered by descending character frequency in a script-filtered zhwiki dump — is added to the repository with its SHA-256, the scripts that reproduce it, the input checksums, the measured coverage and stability, licence notices and the deferred items. |
+| N-4 | Lexical identifiers: Han code points and synthetic words | §2.3, §5.0, §5.6 (new) | NORMATIVE CHANGE: the concept_id of DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER and the verb_id of Action Tokens are no longer dictionary indices. A value below 0x110000 is the Unicode code point of an ideograph in the Valid Han List (11 unified blocks, 12 compatibility-block unified ideographs, U+3007); a value at or above 0x110000 is a synthetic two-character word, Szudzik pairing of the two characters' ranks in the frozen table of Appendix K (23-bit field: ranks ≤ 2,696; 25-bit field: ranks ≤ 5,412). These meta-types move from Class A to Class C. A synthetic is emitted only when the two characters are meant as one lexicalised word (a semantic decision of the Frontier Translator). |
 
 ### Changelog (r40 → r41)
 
