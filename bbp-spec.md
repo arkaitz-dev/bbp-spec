@@ -6802,15 +6802,15 @@ LEMMA (bits 63–32):
   Bits 56–32  : Verb ID            (25b) Dictionary index
 
 FEATURES (bits 31–0):
-  Bits 31–30  : (reserved, must be 0 for Action Tokens)
-  Bits 29–28  : System             (2b)  NOR | NOR-NORK | NOR-NORI | NOR-NORI-NORK
+  Bit  31     : (reserved, must be 0 for Action Tokens)
+  Bits 30–28  : System             (3b)  NOR | NOR-NORK | NOR-NORI | NOR-NORI-NORK (100–111 reserved, see §3.2)
   Bit  27     : Polarity           (1b)  AFF | NEG
   Bits 26–24  : Aspect             (3b)  PERF | IMPERF | [extended]
   Bits 23–22  : Voice              (2b)  ACTIVE | PASSIVE | MIDDLE | CAUSATIVE
   Bits 21–19  : Voice_Ext          (3b)  extended voice (see §3.5)
   Bits 18–17  : Mood               (2b)  IND | SUB | POT | IMP
   Bits 16–15  : Tense              (2b)  PRES | PAST | FUT | HYPO
-  Bits 14–12  : Subject            (3b)  argument index (see §3.3)
+  Bits 14–12  : Subject            (3b)  argument index (see §3.7)
   Bits 11– 9  : Object             (3b)  argument index
   Bits  8– 6  : Indirect           (3b)  argument index
   Bits  5– 2  : Evidentiality      (4b)  16-value normative inventory (see §3.8)
@@ -6822,8 +6822,11 @@ FEATURES (bits 31–0):
 ```
 LEMMA (bits 63–32):
   Bit  63     : 0 (Entity discriminator)
-  Bits 62–57  : Meta-type          (6b)  see §2.4 meta-type registry
+  Bits 62–57  : Meta-type          (6b)  see §5.1 meta-type catalog
   Bits 56–32  : Concept ID         (25b) Dictionary index
+                — OR, for DICT_WORD, NAME_PERSON, PRONOUN, ADJECTIVE (§2.3) —
+  Bits 56–55  : Natural gender     (2b)  UNSPECIFIED | MASCULINE | FEMININE | NEUTER
+  Bits 54–32  : Concept ID         (23b) Dictionary index
 
 FEATURES (bits 31–0):
   Bits 31–30  : Flow control       (2b)  UNIT | START | END | LITERAL
@@ -7739,6 +7742,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 
 | ID | Change | Section | Description |
 |----|--------|---------|-------------|
+| C-1 | Appendix C bit maps aligned with §2.3 and §3 | App C.1, C.2 | FIX: C.1 declared Verb system as 2 bits (29–28) with bits 31–30 reserved; §3.1, §3.2 (8 codes), §15.5.1 and every Appendix D vector use 3 bits (30–28) with only bit 31 reserved. C.1 now matches. C.1 subject cross-reference corrected (§3.3 Polarity → §3.7 Person fields); C.2 meta-type cross-reference corrected (§2.4 Memory Layout → §5.1 catalog) and the natural-gender LEMMA variant of §2.3 added to C.2. |
 
 ### Changelog (r40 → r41)
 
