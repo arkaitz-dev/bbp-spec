@@ -602,7 +602,7 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
-**Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error. Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
+**Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks inside the rank table). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
 Members: the lexical meta-types `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07) and the `verb_id` of every Action Token (identifiers defined in §5.6); `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TEMPORAL` (0o63), `MODAL` (0o64) (tables in §5.5).
 
@@ -1366,7 +1366,7 @@ For Plantae:
 
 **Biological sex** (when semantically relevant):
 
-The `natural_gender` field (§2.3) applies to DICT_WORD and NAME_PERSON. For LIVING_ENTITY, biological sex is expressed as an ADJECTIVE modifier when it carries semantic content beyond what the context already makes clear:
+The `natural_gender` field (§2.3) applies to DICT_WORD, NAME_PERSON, PRONOUN and ADJECTIVE. For LIVING_ENTITY, biological sex is expressed as an ADJECTIVE modifier when it carries semantic content beyond what the context already makes clear:
 
 ```
 ADJECTIVE(BIOLOGICAL_MALE)    — male organism
@@ -1473,7 +1473,7 @@ canonical_pattern → { lang_id → surface_form }
 ```
 
 Where `canonical_pattern` is an ordered sequence of BBP token descriptors in canonical modifier order (§5.3.2), normalised as follows:
-- Each entry is a `(meta-type, concept_id)` pair for referential tokens, or a `(meta-type, structured_descriptor)` for self-descriptive tokens.
+- Each entry is a `(meta-type, concept_id)` pair for referential and enumerated tokens (Class A and C, including the Han identifiers of §5.6), or a `(meta-type, structured_descriptor)` for self-descriptive tokens.
 - Grammatical FEATURES fields (case, number, determiner) are excluded from the key. The index matches regardless of grammatical context — declension is applied by the Renderer after lexicalisation lookup.
 - Order is canonical (§5.3.2): the index has exactly one entry per semantic pattern regardless of emission order in the source stream.
 
@@ -1499,11 +1499,11 @@ Index lookup is O(k) where k is the length of the longest indexed pattern.
 
 In the NL→BBP direction, the Frontier Translator MUST use the index as a recognition table when the source text contains a surface form present in the index for the source language: the Translator MUST emit the corresponding canonical BBP pattern rather than analysing the form compositionally. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token is non-conformant; the index mandates emitting `LIVING_ENTITY(9606) + ADJECTIVE(INFANT) + ADJECTIVE(BIOLOGICAL_FEMALE)`.
 
-The full 4-step NL→BBP decision hierarchy (dictionary lookup → index lookup → compositional decomposition → LITERAL block) is specified in §13.6.6 and governs the ordering relationship between index lookup and other resolution strategies.
+The full 4-step NL→BBP decision hierarchy (direct identifier → index lookup → compositional decomposition → LITERAL block) is specified in §13.6.6 and governs the ordering relationship between index lookup and other resolution strategies.
 
 #### 5.3.7 Index growth (informative)
 
-The index grows automatically during Frontier Translator training: patterns that consistently co-occur with idiomatic surface forms in the training corpus are extracted and added. The index is a living artefact versioned alongside the vocabulary database, not part of the binary protocol. Index version is informational and MUST NOT affect stream validity.
+The index grows automatically during Frontier Translator training: patterns that consistently co-occur with idiomatic surface forms in the training corpus are extracted and added. The index is a living artefact versioned independently, not part of the binary protocol. Index version is informational and MUST NOT affect stream validity.
 
 > **See also §13.6.6** for the full Frontier Translator decision hierarchy in the NL→BBP direction (4-step priority order), the candidate index mechanism for human review before entry promotion, the JSON entry format, and the publication cadence. §13.6.6 and §5.3 are complementary: §5.3 defines the normative data structure, canonical ordering, and Renderer integration; §13.6.6 defines the Frontier Translator usage and growth pipeline.
 
@@ -1669,7 +1669,9 @@ The glyph ⊂ is used for both subset relations in different traditions; the enc
 
 #### 5.5.8 MATH_VARIABLE (0o21) — Code-Point Identifiers
 
-MATH_VARIABLE is Class B: its concept_id is the Unicode code point of the variable's symbol, a letter (General_Category L*) or a Mathematical Alphanumeric Symbol (U+1D400–U+1D7FF). A variable is a name with no intrinsic meaning, so a glyph collision cannot change an evaluation. NFKC is not applied: the encoder emits the plain letter unless the source distinguishes two variables only by style (bold vector **v** versus scalar v), in which case the styled code point is kept. Values ≥ 0x110000 are reserved for indexed and multi-letter names (v1.1). FEATURES: flow and case as for the other mathematical tokens; bits 24–0 MUST be 0.
+MATH_VARIABLE is Class B: its concept_id is the Unicode code point of the variable's symbol, a letter (General_Category L*) or a Mathematical Alphanumeric Symbol (U+1D400–U+1D7FF). A variable is a name with no intrinsic meaning, so a glyph collision cannot change an evaluation. NFKC is not applied: the encoder emits the plain letter unless the source distinguishes two variables only by style (bold vector **v** versus scalar v), in which case the styled code point is kept. Values ≥ 0x110000 are reserved for indexed and multi-letter names (v1.1) and MUST NOT appear in v1.0. Any other value — 0, a code point that is not a letter or Mathematical Alphanumeric Symbol, an unassigned code point, or a reserved value — is invalid (CRITICAL). FEATURES: flow and case as for the other mathematical tokens; bits 24–0 MUST be 0.
+
+MATH_VARIABLE is Class B rather than Class C although it indexes Unicode: the code point is the variable's name, not a reference to a meaning held in a table, and two different letters denote two different variables by construction.
 
 
 ### 5.6 Lexical Identifiers — Han Code Points and Synthetic Words
@@ -1805,7 +1807,7 @@ The FEATURES of the PRONOUN differentiates the specific question word (0=who, 1=
 For multi-word modifiers ("the man with the red shirt"), use semantic blocks:
 
 ```
-[gizon, DICT_WORD, flow=START, FEATURES=42]
+[gizon, DICT_WORD, flow=START]
   [alkandora, DICT_WORD, GEN-POSS]
   [gorri, ADJECTIVE, GEN-POSS]
 [DICT_WORD, flow=END, case=ERG, SINGULAR, DEF]
@@ -1822,7 +1824,7 @@ A **bound modifier** is an Entity Token that immediately precedes a UAT and form
 | Fine aspect | TEMPORAL (0o63) whose concept_id is an ASPECT_FINE value (0x010–0x018) | Aspectual distinctions finer than the UAT's aspect field | §6.7.3, §5.5.1 |
 | Evidentiality | EVIDENTIAL (0o65) | Information source of the predicate | §6.7.2, §3.8 |
 
-When both are present, the order is fixed: `[TEMPORAL ASPECT_FINE] [EVIDENTIAL] UAT` (§14.2, Compiler mapping). Adjacency is enforced by §5.4 rules 9–10 and Axiom B7: a bound modifier not followed by a UAT, or by another bound modifier and then a UAT, is invalid.
+When both are present, the order is fixed: `[TEMPORAL ASPECT_FINE] [EVIDENTIAL] UAT` (§14.2, Compiler mapping). Adjacency is enforced by §5.4 rules 9–10 and Axiom B7: a bound modifier followed neither by a UAT nor by another bound modifier and then a UAT is invalid.
 
 #### 6.7.2 EVIDENTIAL Bound Modifier
 
@@ -1933,7 +1935,7 @@ Token 7: [be, UAT, NOR, PRES, PERF, S:3]
 
 **"John said she stopped working." (PLUGS — presupposition blocked by reported speech)**
 
-The FACTIVE presupposition of "stopped working" (she was working) is blocked:
+The LEXICAL presupposition of "stopped working" (she was working) is blocked:
 it is true in John's reported world, not necessarily in the speaker's world.
 
 ```
@@ -2165,18 +2167,21 @@ A number has no case, animacy, determiner, or noun class. Its semantically relev
 LEMMA (32b):
   bit  31     : 0              (Entity discriminator)
   bits 30-25  : meta-type      (NUM_NATURAL=0o10, NUM_INTEGER=0o11,
-                                NUM_REAL=0o12, NUM_COMPLEX=0o13,
-                                NUM_FRACTION=0o14)
+                                NUM_REAL=0o12, NUM_FRACTION=0o14,
+                                NUM_ORDINAL=0o15, NUM_CARDINAL=0o16)
   bit  24     : sign           (0=positive/zero, 1=negative)
                                (always 0 for NUM_NATURAL)
   bits 23-20  : magnitude      (4b) floor(log₂(|value|)), clamped 0–15
                                (0 when value=0)
   bit  19     : parity         (0=even, 1=odd)
-                               (meaningful for NUM_NATURAL and NUM_INTEGER;
+                               (meaningful for NUM_NATURAL, NUM_INTEGER,
+                                NUM_ORDINAL and NUM_CARDINAL;
                                 reserved=0 for NUM_REAL and NUM_FRACTION)
   bits 18-0   : reserved       (must be 0; reserved for future mathematical
                                 properties: primality, perfect square, etc.)
 ```
+
+The wrappers NUM_COMPLEX (0o13) and NUM_BLOCK (0o17) carry no value and do not use this layout: NUM_COMPLEX LEMMA bits 24–0 MUST be 0, and NUM_BLOCK LEMMA bits below the meta-type carry only its `kind` field (§10.2), the rest MUST be 0.
 
 **FEATURES layout — value as pure 32-bit data:**
 
@@ -2186,6 +2191,8 @@ LEMMA (32b):
 | NUM_INTEGER (0o11) | Two's complement signed 32-bit | −2,147,483,648 – +2,147,483,647 |
 | NUM_REAL (0o12) | IEEE 754 single precision (float32) | ±3.4×10³⁸, ~7 significant digits |
 | NUM_FRACTION (0o14) | bits 31–16: numerator (uint16); bits 15–0: denominator (uint16, ≠0) | Any p/q where p,q ≤ 65535 |
+| NUM_ORDINAL (0o15) | Unsigned 32-bit integer (the rank: 1 = first) | 0 – 4,294,967,295 |
+| NUM_CARDINAL (0o16) | Unsigned 32-bit integer (the count) | 0 – 4,294,967,295 |
 | NUM_COMPLEX (0o13) | No inline value: block delimiter around two NUM_REAL tokens; standard Entity FEATURES (flow, grammar) | — |
 | NUM_BLOCK (0o17) | No inline value: block delimiter for large fractions and large integers; standard Entity FEATURES (§10.2) | — |
 
@@ -2220,7 +2227,7 @@ The number π:
 
 Required only for values that do not fit in 32 FEATURES bits.
 
-**NUM_COMPLEX — compositional START/END block (normative).** NUM_COMPLEX is not encoded as a LITERAL block. It is encoded as a composicional block of two NUM_REAL tokens:
+**NUM_COMPLEX — compositional START/END block (normative).** NUM_COMPLEX is not encoded as a LITERAL block. It is encoded as a compositional block of two NUM_REAL tokens:
 
 ```
 [NUM_COMPLEX, flow=START]
@@ -2483,7 +2490,7 @@ The generator produces multi-step causal chains over formal domain laws: kinemat
 
 #### 10.4.1 Scope of evaluation
 
-The BBP Runtime is a deterministic evaluator that operates on well-formed `MATH_EXPRESSION[EXECUTABLE=1]` blocks. Its scope in v1.0 is limited to **concrete arithmetic**: expressions whose leaf nodes are all fully specified numeric tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION). Expressions containing MATH_VARIABLE or MATH_FUNCTION tokens with unbound values are outside v1.0 scope; the runtime MUST emit `MATH_ERROR(UNDEFINED)` for these.
+The BBP Runtime is a deterministic evaluator that operates on well-formed `MATH_EXPRESSION[EXECUTABLE=1]` blocks. Its scope in v1.0 is limited to **concrete arithmetic**: expressions whose leaf nodes are all fully specified numeric values — value tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION), NUM_BLOCK blocks (§10.2) — or MATH_CONSTANT entries of the executable set. Expressions containing MATH_VARIABLE or MATH_FUNCTION tokens with unbound values are outside v1.0 scope; the runtime MUST emit `MATH_ERROR(UNDEFINED)` for these.
 
 Symbolic algebra (e.g., `x + x → 2x`) is a v1.1 candidate and MUST NOT be assumed by v1.0 implementations.
 
@@ -2506,8 +2513,8 @@ The result type is the widest type present among the operands. A `NUM_NATURAL` d
 
 **Canonical form for NUM_FRACTION Runtime output (normative).** The result token emitted by the BBP Runtime after evaluating a MATH_EXPRESSION MUST be in reduced canonical form:
 
-1. The denominator MUST be positive (uint32 > 0).
-2. The sign MUST reside in the numerator.
+1. The denominator MUST be positive (> 0): uint16 in the inline form, uint32 in the NUM_BLOCK form.
+2. The sign of the fraction MUST be carried once: in LEMMA bit 24 for the inline form (whose numerator and denominator are unsigned), in the signed numerator for the NUM_BLOCK form (whose wrapper carries no sign).
 3. The fraction MUST be fully reduced (gcd(|numerator|, denominator) = 1).
 
 Canonical normalization is the Runtime's responsibility, not the Core Engine's. A non-canonical NUM_FRACTION in the Runtime output stream is a Runtime implementation error.
@@ -8023,6 +8030,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | S-3 | Runtime scope, exactness and error layout stated precisely | §10.3, §10.3.1, §10.3.2, §10.4.1, §10.4.2 | SEMANTICS SHIFT: the runtime was described as evaluating "exact arithmetic, symbolic algebra" and inserting a "guaranteed-correct result", contradicting §10.4.1 (symbolic algebra is v1.1) and float32 NUM_REAL. Now: the executable set is the registry entries marked executable (§5.5); anything else yields the new MATH_ERROR code UNSUPPORTED (0x5); NUM_REAL uses binary32 round-to-nearest-even with per-operation rounding and no FMA contraction; integer and fraction results stay exact — large fractions become NUM_BLOCK FRACTION instead of silently falling to NUM_REAL, and large integers become NUM_BLOCK BIG_* instead of overflowing. FIXES: the EXECUTABLE flag layout reserved bits 1–31 although flow=START sets bit 30 (now: flow 31–30, reserved 29–1, EXECUTABLE bit 0); the MATH_ERROR code occupied bits 31–28, overlapping flow and case (now bits 29–26). Why: a deterministic layer is only useful if its results and limits are exactly specified (review panel, author's adoption, r42). |
 | C-10 | README updated | README.md | EDITORIAL: version references moved to r42; the LEMMA description and a new section "A Han Lexical Core" describe the r42 identifiers. |
 | C-11 | Vision and token chapters aligned with the Han lexical core | §1.1, §1.2, §1.4, §1.5.1, §1.10, §1.11, §2.3, §3.4, §4.1, §4.3, §4.4, §4.5 | FIX (found by the full r42 re-read): prose that still placed lexical concepts, grammatical gender or fine distinctions in a dictionary now refers to the Han lexical core (§5.6), the Renderer lexicons (§1.4) or composition (§5.3); the 33M concept_id space is described as a container whose usable range §5.6.2 and §5.5 define; the TEMPORAL/MODAL pointer goes to their registries (§5.5) instead of §6.7; §4.1 and §4.3 state the no-flow exception of value-bearing NUM_* tokens introduced by N-6; §4.5 no longer points to itself. |
+| C-12 | Ontology, modifier and number sections tidied | §2.3, §5.2.3, §5.3.3, §5.3.6, §5.3.7, §5.5.8, §6.6, §6.7, §6.8.3, §10.1, §10.2, §10.4.1, §10.4.2 | FIX (full r42 re-read): the §10.1 LEMMA layout listed the value-less NUM_COMPLEX and omitted NUM_ORDINAL/NUM_CARDINAL (now listed, with their FEATURES rows; wrapper LEMMA bits are stated); the fraction canonical form put the sign in an unsigned numerator (now LEMMA bit 24 inline, signed numerator in NUM_BLOCK); executable leaves include NUM_BLOCK blocks and executable constants; Class C "assigned" is defined for §5.6; MATH_VARIABLE gets an invalid-value rule and the reason it is Class B; index entries cover Class C; the NL→BBP hierarchy summary and index versioning no longer name a vocabulary database; natural_gender lists all four gendered types; a leftover `FEATURES=42`, a FACTIVE/LEXICAL mislabel, a typo and an ambiguous adjacency sentence are corrected. |
 
 ### Changelog (r40 → r41)
 
