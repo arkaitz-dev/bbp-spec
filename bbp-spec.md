@@ -666,7 +666,7 @@ LEMMA [63:32] — Action Token
 111 = reserved
 ```
 
-These are lexical properties of the verb lemma, not of its use in a particular clause. A validator can use them to cross-check FEATURES fields (e.g., an ACHIEVEMENT verb with PROGRESSIVE aspect is anomalous in most languages; a DITRANSITIVE verb without an INDIRECT person field is likely incomplete). Placing them in the LEMMA makes this validation possible without dictionary lookup.
+These fields describe the lexical class of the verb **in the sense in which it is used**. A Han verb identifier (§5.6) can cover several lexical classes — 打 is transitive as 'hit' and part of a verb-object compound as 'make a phone call' — so the Frontier Translator sets Aktionsart and valency per token, for the sense it encodes; they are not looked up from a lexicon. They remain lexical rather than clausal: they describe the predicate's inherent event structure and argument frame, while FEATURES describe tense, aspect, voice and the other grammatical choices of the clause. A validator can use them to cross-check FEATURES fields (e.g., an ACHIEVEMENT verb with PROGRESSIVE aspect is anomalous in most languages; a DITRANSITIVE verb without an INDIRECT person field is likely incomplete). Placing them in the LEMMA makes this validation possible without any lookup.
 
 ### 2.4 Memory Layout Convention
 
@@ -707,7 +707,7 @@ An Action Token encodes a verbal predicate with compact, explicitly addressable 
 
 ### 3.1 Layout
 
-The Action Token LEMMA encodes the verb's intrinsic lexical class (Aktionsart and valency, §2.3). The FEATURES word encodes the grammatical configuration of the verb's use in a specific clause.
+The Action Token LEMMA encodes the verb's identifier (§5.6) and its lexical class in the sense used (Aktionsart and valency, §2.3). The FEATURES word encodes the grammatical configuration of the verb's use in a specific clause.
 
 When `LEMMA bit 31 = 1`:
 
@@ -7840,6 +7840,8 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-4 | Lexical identifiers: Han code points and synthetic words | §2.3, §5.0, §5.6 (new) | NORMATIVE CHANGE: the concept_id of DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER and the verb_id of Action Tokens are no longer dictionary indices. A value below 0x110000 is the Unicode code point of an ideograph in the Valid Han List (11 unified blocks, 12 compatibility-block unified ideographs, U+3007); a value at or above 0x110000 is a synthetic two-character word, Szudzik pairing of the two characters' ranks in the frozen table of Appendix K (23-bit field: ranks ≤ 2,696; 25-bit field: ranks ≤ 5,412). These meta-types move from Class A to Class C. A synthetic is emitted only when the two characters are meant as one lexicalised word (a semantic decision of the Frontier Translator). |
 | S-1 | English canonical lemmas and the lexical dictionary replaced | §1.4, §1.5.1 C2, §4.4, §11.3, §12.5, §13.3, §13.6, §15.3.3, §15.3.5 | SEMANTICS SHIFT: previously every lexical lemma was an English string mapped by a growing dictionary (BabelNet/VerbNet/FrameNet seed, Compiler entry creation, quarterly releases). Now lexical identifiers are computed from Han ideographs (§5.6) and §13.6 is restricted to Class A meta-types (NAME_*, SCI_*, LANG_*). §1.4 reframes broad synsets as broad concept cores (頭 for *buru*); §15.3.5 keeps English as bootstrap training language but not as lemma language; ONTOLOGY_VERSION and migration tables no longer apply to lexical or Class C identifiers; §12.5 no longer assumes deliberately adjacent IDs for Arabic roots. Why: a closed, standard identifier space removes the open lexical choice and the dictionary synchronisation that made the Frontier Translator the system's weakest point (author's decision, r42). |
 | C-7 | LITERAL scope and proposal pipeline | §4.4, §13.6.3, §13.6.6 | FIX: §4.4 still allowed LITERAL for "concepts not yet in the dictionary" and §13.6.6 step 4 still required the Compiler to extract a "dictionary proposal", contradicting §13.6.3 (LITERAL only for permanent rigid designators; no proposal pipeline). Both now follow §13.6.3; the §13.6.3 heading no longer names the removed pipeline. |
+| C-8 | Remaining lexical-dictionary mentions aligned | §5.2.3, §13.2.1 K5, §13.5, §15.3.5, §15.4.3, §15.4.4, §15.7, App C, App D.4 | FIX (follow-up of S-1): training head 3, the synthesis pipeline, bootstrap dictionary growth, Axiom K5, roadmap items, the Appendix C bit maps and vector EV-1 (verb_id = U+4F86 來) now refer to Han identifiers for lexical concepts and to the dictionary only for Class A. |
+| S-2 | Aktionsart and valency assigned per use | §2.3, §3.1 | SEMANTICS SHIFT: previously "lexical properties of the verb lemma, not of its use", inferred from VerbNet class membership (§13.6.2, removed in S-1). Now they describe the verb in the sense used and are set by the Frontier Translator per token; the validator cross-checks with FEATURES are unchanged. Why: a Han verb identifier covers a broad concept core whose senses can differ in event structure and argument frame (打 'hit' vs 打電話 'phone'), so a per-character constant would be wrong for some uses (author's decision, r42). |
 
 ### Changelog (r40 → r41)
 
