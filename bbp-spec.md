@@ -1912,9 +1912,8 @@ BBP encodes presuppositions natively via the **PRESUPPOSITION meta-type (0o67)**
 ```
 PRESUPPOSITION UET — FEATURES (32 bits):
 
-  bit  31     : 0                    (Entity discriminator, as all UETs)
-  bits 30-29  : flow (2b)            START=01, END=10 (UNIT invalid for PRESUPPOSITION)
-  bits 28-25  : presupposition_type (4b)
+  bits 31-30  : flow (2b, §4.3)      START=01, END=10 (UNIT invalid for PRESUPPOSITION)
+  bits 29-26  : presupposition_type (4b)
     0x0 = EXISTENTIAL    — "The king of France is bald" → presupposes France has a king.
                            Arises from definite descriptions and possessives.
     0x1 = FACTIVE        — "She knows/regrets/realizes that P" → presupposes P is true.
@@ -1931,7 +1930,7 @@ PRESUPPOSITION UET — FEATURES (32 bits):
     0x6-0xE = reserved
     0xF = OTHER          — Unclassified presupposition; a DISAMBIGUATION token
                            SHOULD follow with a note in the BBP Linguistic Conventions.
-  bits 24-23  : projection_behavior (2b)
+  bits 25-24  : projection_behavior (2b)
     00 = PROJECTS        — Survives negation, questioning, and embedding under modals.
                            Classical presupposition behavior.
     01 = HOLES           — The presupposition is suspended by an operator in the
@@ -1943,10 +1942,10 @@ PRESUPPOSITION UET — FEATURES (32 bits):
     11 = FILTERS         — The presupposition is conditioned on the antecedent of a
                            conditional or conjunct (e.g., "If she was working, she
                            stopped" — presupposition filtered by if-clause).
-  bits 22- 0  : reserved (must be 0)
+  bits 23- 0  : reserved (must be 0)
 ```
 
-The FEATURES fields of the START token carry the presupposition type and projection behavior. The END token FEATURES MUST be 0.
+The FEATURES fields of the START token carry the presupposition type and projection behavior. The END token FEATURES carry only flow=END; all other bits MUST be 0.
 
 #### 6.8.2 Token Stream Structure
 
@@ -2190,14 +2189,16 @@ The index MUST be lower than the logical index of the opening token: forward ref
 
 A UET with meta-type DISAMBIGUATION (0o60) is placed immediately before a token or block whose parse is uncertain.
 
-**Payload encoding (12 FEATURES bits, numbered 0-11 relative to the FEATURES field):**
+**FEATURES layout (absolute FEATURES bit positions):**
 
-| Payload bits | Field | Description |
+| FEATURES bits | Field | Description |
 |------|-------|-------------|
-| 0-7 | Confidence | 0-255 (0=unknown, 255=certain) |
-| 8-11 | Alternatives | Number of alternative parses (0-15) |
+| 31-30 | Flow | UNIT (00, §4.3); a DISAMBIGUATION token is always UNIT |
+| 29-12 | Reserved | MUST be 0 |
+| 11-8 | Alternatives | Number of alternative parses (0-15) |
+| 7-0 | Confidence | 0-255 (0=unknown, 255=certain) |
 
-These are bit offsets **within the FEATURES payload field** (UET bits 11-22), not absolute token bit positions.
+Example: confidence=184, alternatives=2 → FEATURES = (2<<8)|184 = 0x000002B8.
 
 ```
 [DISAMBIGUATION, confidence=184, alternatives=2]
@@ -8199,6 +8200,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-13 | 23-bit synthetics: strict square of ranks | §5.6.2, §5.6.3 | NORMATIVE CHANGE: a 23-bit field holds values up to 0x110000 + 7,274,495 while 2,697² = 7,273,809, so 687 values decode to pairs (0..686, 2,697). The validity rule accepted them (ranks below the table length, value inside the field) while the capacity table said usable ranks are ≤ 2,696, so two validators could disagree on the same token. Now a synthetic with a rank beyond its field's usable ranks is CRITICAL; the usable space of each field is the full square of its usable ranks. Author decision of 2026-12-06. |
 | S-5 | Runtime error codes: one code per case | §5.5.4, §10.3.2, §10.3.3 J4 | SEMANTICS SHIFT: the same event had two codes — J4 required UNDEFINED for a zero denominator while `div_true` required DIVISION_BY_ZERO, and 0/0 and 0⁰ were listed as UNDEFINED although `pow` evaluates integer exponents ≥ 0 — and UNDEFINED and UNSUPPORTED overlapped for unbound variables. Now: any division or remainder by 0, including 0/0 and in every division and remainder operator, is DIVISION_BY_ZERO; 0^0 = 1 (the convention of programming languages and IEEE 754 pow); a MATH_VARIABLE or MATH_FUNCTION with no bound value is UNDEFINED, as §10.4.1 already said; UNSUPPORTED covers only registry entries, or operand forms of executable entries, that v1.0 does not evaluate. Why: a deterministic runtime needs exactly one result per input (author decision of 2026-12-06). |
 | N-14 | Exact big fractions, canonical large integers, clamped magnitude | §10.1, §10.2, §10.3.1, §10.3.3 J1, J6, J8 (new), §10.4.2, §13.2.1 index, App D.6 NUM-4 (new) | NORMATIVE CHANGE (author decision, full r42 re-read): a NUM_BLOCK FRACTION numerator or denominator that does not fit int32 / uint32 is now a nested BIG_INTEGER or BIG_NATURAL block, so every rational result is exact and integer or fraction arithmetic never yields OVERFLOW (chosen over returning OVERFLOW). Large integers get one canonical encoding, checked by the new Axiom J8 (CRITICAL): a BIG block only when the value does not fit inline (inside a fraction, per part); kind by sign (BIG_NATURAL positive, BIG_INTEGER negative, added so that each value has exactly one form); minimal big-endian bytes; END kind equal to the opening kind. The §10.2 example used 8 bytes with leading zeros for 2³² and now uses the 5 minimal bytes. The magnitude rule is clamp(floor(log₂|v|), 0, 15), with 0 for v = 0 and |v| < 1 and 15 for ±∞ and NaN; the §10.2 validator had demanded the unclamped value. J1 and §10.3.1 admit NUM_BLOCK results. New vector NUM-4: 1/(2³²+1). |
+| N-15 | PRESUPPOSITION and DISAMBIGUATION FEATURES aligned to the flow field | §6.8.1, §9 | NORMATIVE CHANGE (author decision, full r42 re-read): both layouts predated BBP-64 and collided with the Entity flow field at FEATURES bits 31–30. PRESUPPOSITION had bit 31 as an "Entity discriminator" and flow at 30–29; it is now flow 31–30, presupposition_type 29–26, projection_behavior 25–24, bits 23–0 reserved, and the END token carries only flow=END. DISAMBIGUATION gave payload offsets inside the pre-BBP-64 "UET bits 11-22"; it is now flow 31–30 (always UNIT), bits 29–12 reserved, alternatives 11–8, confidence 7–0, with a worked FEATURES value. No existing vector used either layout. |
 
 ### Changelog (r40 → r41)
 
