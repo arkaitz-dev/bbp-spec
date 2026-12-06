@@ -1824,12 +1824,12 @@ Question words ("who", "what", "where", "when", "how", "why") are encoded as PRO
 
 ```
 "¿Quién vino?" (Who came?):
-[quién, PRONOUN, ABS, SINGULAR, INTER]     → Interrogative pronoun, absolutive
+[誰, PRONOUN, ABS, SINGULAR, INTER]        → Interrogative pronoun 'who', absolutive
 [venir, UAT, NOR, PAST, PERF, S:3]     → "came"
 [CONTROL, QUESTION, flow=UNIT]          → Question mark
 ```
 
-The FEATURES of the PRONOUN differentiates the specific question word (0=who, 1=what, 2=where, 3=when, 4=how, 5=why, etc.).
+The specific question word is the PRONOUN's lexical identifier (§5.6), not a FEATURES value: 誰 'who' (U+8AB0), 什麼 'what' (0x2A3680), 哪裡 'where' (0x5CECE9), 何時 'when' (0x168EC2), 怎麼 'how' (0x652DC1), 為何 'why' (0x168C5B). determiner=INTERROGATIVE marks the pronoun as a question word; its FEATURES carry only the standard grammatical fields (§4.1).
 
 ### 6.6 Complex Modifier Chains
 
@@ -3960,7 +3960,8 @@ E11: An AST_OPAQUE block (CONTROL 0x07C) MUST contain at least
      SEVERITY: MAJOR (error)
 
 E12: An AST_OPAQUE block SHOULD contain a node_kind identifier
-     as its second content token (DICT_WORD or LITERAL).
+     as its second content token: a LITERAL block holding the
+     source-language name of the construct.
      Absence triggers a warning but is not an error (the block
      is still navigable, just less informative).
      SEVERITY: MINOR (warning)
@@ -5770,7 +5771,7 @@ Constructs that delimit a scope or body use flow=START/END. Constructs that are 
 
 Language-specific constructs that do not map cleanly to these universals (e.g., Rust's borrow annotations beyond lifetimes, Haskell's do-notation, Python's with-statement as distinct from TRY_CATCH) are encoded as:
 
-- **Annotations:** A MODIFIER UET (0o07) or ADJECTIVE UET (0o02) immediately preceding the construct it annotates. E.g., `@staticmethod` → `[MODIFIER, FEATURES=STATIC_METHOD, UNIT]` before a FUNC_DEF.
+- **Annotations:** A MODIFIER UET (0o07) or ADJECTIVE UET (0o02) immediately preceding the construct it annotates. E.g., `@staticmethod` → `[MODIFIER, 靜, UNIT]` ('static', U+975C) before a FUNC_DEF. The annotation's identity is the MODIFIER's lexical identifier (§5.6); an annotation with no adequate Han identifier is a DECORATOR construct or an AST_OPAQUE node (§16.8).
 - **Type constraints:** UETs within a VAR_DECL or FUNC_DEF block, using LITERAL blocks for complex type expressions.
 - **Language-specific keywords:** LANG_* UETs (Group 5) that identify the source/target language, allowing the Code Renderer to apply language-specific semantics during output.
 
@@ -5798,12 +5799,12 @@ Program identifiers (function names, variable names, type names, module names) a
 1. **LITERAL block** (for arbitrary-length names):
    ```
    [NAME_WORK, flow=LITERAL, FEATURES=9]       → 9 bytes raw
-   [raw: "factorial" + 3 bytes padding]        → (12 bytes on wire)
+   [raw: "factorial" + 7 bytes padding]        → (16 bytes on wire, §4.4)
    [NAME_WORK, flow=END, case=ABS]
    ```
 
-2. **Dictionary ID** (for common standard library names):
-   A DICT_WORD or NAME_WORK with flow=UNIT and a FEATURES pointing to a code vocabulary (using lemma IDs if needed). Standard library functions, common variable names (`i`, `n`, `result`, `self`, `err`), and language keywords can be assigned stable dictionary IDs via VOCAB_PAGE, enabling inline encoding without LITERAL overhead.
+2. **Dictionary entry** (for widely used standard-library names):
+   A NAME_WORK token with flow=UNIT whose Class A dictionary entry (§13.6) names the standard-library function or module, enabling inline encoding without LITERAL overhead. Ordinary identifiers (`i`, `n`, `result`, `err`) are LITERAL blocks or REFERENCEs; language keywords are CONTROL constructs (§16.2).
 
 3. **REFERENCE** (for subsequent uses of an already-defined name):
    After the first occurrence of an identifier (in its defining construct), all subsequent uses SHOULD use a REFERENCE UET (0o61) pointing back to the definition. This mirrors coreference in natural language and provides O(1) identifier resolution.
@@ -6094,7 +6095,7 @@ For these cases, BBP-AST provides the **AST_OPAQUE** mechanism: a typed containe
 ```
 Token N:   [CONTROL, AST_OPAQUE(0x07C), flow=START]
 Token N+1: [LANG_*, flow=UNIT, FEATURES=language_id]        → source language
-Token N+2: [DICT_WORD or LITERAL, ...]                     → node_kind identifier
+Token N+2: [NAME_WORK, LITERAL, ...]                       → node_kind identifier
   ... opaque content: valid BBP tokens or LITERAL blocks ...
 Token M:   [CONTROL, AST_OPAQUE(0x07C), flow=END]
 ```
@@ -6102,7 +6103,7 @@ Token M:   [CONTROL, AST_OPAQUE(0x07C), flow=END]
 **Structure rules:**
 
 - The FIRST content token inside an AST_OPAQUE block MUST be a LANG_* UET (Group 5) identifying the source language. This allows renderers to select language-specific handling even when the node content is opaque.
-- The SECOND content token SHOULD identify the `node_kind` — the language-specific construct type. This may be a DICT_WORD with a FEATURES from a code-specific vocabulary (e.g., "lifetime", "decorator", "macro"), or a LITERAL block for arbitrary identifiers.
+- The SECOND content token SHOULD identify the `node_kind` — the language-specific construct type. It is a NAME_WORK LITERAL block holding the construct's name in the source language's own terminology (e.g., "lifetime", "decorator", "macro"): an opaque construct is by definition not universal, so it gets no universal identifier.
 - Subsequent content MAY be any valid BBP tokens. If the internal structure of the construct is partially representable in universal BBP-AST, it SHOULD be encoded as such. Only the truly non-universal portion should be opaque.
 - An optional `payload_hash` (a NUM_NATURAL with the hash of the original source fragment) MAY follow the node_kind token, enabling external systems to retrieve the original source.
 
@@ -6119,9 +6120,11 @@ A Code Renderer that does not recognize the `node_kind` of an AST_OPAQUE block M
 ```
 [CONTROL, AST_OPAQUE(0x07C), flow=START]
   [LANG_COMPILED, flow=UNIT, FEATURES=3]                → Rust (ID=3)
-  [DICT_WORD, flow=UNIT, FEATURES=LIFETIME_ID]          → node_kind: "lifetime"
+  [NAME_WORK, flow=LITERAL, FEATURES=8]                 → node_kind: "lifetime"
+  [raw: "lifetime"]
+  [NAME_WORK, flow=END, case=UNMARKED]
   [NAME_WORK, flow=LITERAL, FEATURES=2]
-  [raw: "'a" + 2 pad]
+  [raw: "'a" + 6 pad]
   [NAME_WORK, flow=END, case=UNMARKED]
 [CONTROL, AST_OPAQUE(0x07C), flow=END]
 ```
@@ -6133,7 +6136,9 @@ A Rust-aware renderer would produce `'a`. A generic renderer would produce `/* R
 ```
 [CONTROL, AST_OPAQUE(0x07C), flow=START]
   [LANG_INTERPRETED, flow=UNIT, FEATURES=1]             → Python (ID=1)
-  [DICT_WORD, flow=UNIT, FEATURES=DECORATOR_ID]         → node_kind: "decorator"
+  [NAME_WORK, flow=LITERAL, FEATURES=9]                 → node_kind: "decorator"
+  [raw: "decorator" + 7 pad]
+  [NAME_WORK, flow=END, case=UNMARKED]
   [CONTROL, FUNC_CALL, flow=START]                     → @app.route("/api")
     [NAME_WORK, LITERAL, "app", ...]
     [CONTROL, PROPERTY_ACCESS, flow=UNIT]
@@ -7667,7 +7672,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
 
   [HYPOTHESIS, flow=START, FEATURES=0x001]           → PROPOSITION, priority=0, id=1
     [NUM_NATURAL, FEATURES=42]
-    [ADJECTIVE, "prime", ABS, SINGULAR, DEF]            → FEATURES = dict_id for "prime"
+    [ADJECTIVE, 質, ABS, SINGULAR, DEF]                 → 'prime': LEMMA concept_id = U+8CEA (§5.6)
     [UAT: "be", NOR, PRES, IMPERF, AFF, IND, S:HURA]
   [HYPOTHESIS, flow=END]
 
@@ -8106,6 +8111,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-15 | BBP-CoT and appendices: vectors and leftovers | §17.1, §17.4, §17.6, §17.7, §17.8, App A, C.1, C.2, D.1–D.4, E.2, F, G, H.1.1–H.1.3, H.2, I.1, K | FIX (full r42 re-read): the BBP-CoT payloads disagreed with their comments and with §17.2 — six meta-cognitive values corrected (INFERENCE_STEP rule, CONCLUSION strength and basis count, QUERY type, EVIDENCE type and ids) and every CONFIDENCE value, still on the pre-r16 0–4000 scale, rewritten as (calibration<<10)|value with the 0–4000 figures scaled to 0–1000, including the heuristic threshold (625); CoT no longer promises "guaranteed-correct" results (S-3); vector EV-1 Token 1, left incomplete, is computed (ACHIEVEMENT, INTRANS_UNACCUSATIVE, 來: LEMMA 0xB2004F86, FEATURES 0x0000B01C); UET-3 gains its FEATURES word (0x02441000) and follows UET-2; the D.1 note and the UET-1 diagram show Entity FEATURES bits 31–30 as flow; E.2 LITERAL payloads are padded to 8 bytes; H.1.1 lists r42 verb_id validity boundaries, H.1.3 states that lexical identifiers are not migrated, H.2 measures variable-length block density instead of the undefined "EXT" token, I.1 scopes migration to Class A; C.1 lists UNSPECIFIED, C.2 and H.1.2 the vital_status bits; the glossary gains the r42 terms and loses the removed EXTENDED pair-table entry; App G historical rows are annotated; App K describes the 15 zero-frequency entries correctly (rare characters, not radicals or units). |
 | N-8 | BBP-IR carries every field the Frontier Translator decides | §14.1, §14.2, §14.3 | NORMATIVE CHANGE: the IR had no field for Aktionsart and valency, which S-2 made per-use decisions of the Frontier Translator, nor for three other wire fields: natural_gender (§2.3), the NUM_BLOCK kind (§10.2) and the EXECUTABLE flag (§10.3.1). The deterministic Compiler therefore had no source for them. The Action Object gains `aktionsart` and `valency`, the Entity Object `natural_gender`, `num_kind` and `executable`, each only for the meta-types that use it and defaulting to the zero code; the Compiler copies them and never infers them. The §14.3 example shows them (wire values unchanged). Author decision of 2026-12-06. |
 | N-9 | TYPE_PARAM registry of universal code types | §2.3, §5.0, §5.5.9 (new), §13.2.1 E14, §14.1, §16.4, §16.6, §16.7.2 | NORMATIVE CHANGE: the 20 universal code types of §16.4 were written `[MODIFIER, FEATURES=I32_TYPE]` or `[TYPE_PARAM, FEATURES=I32_TYPE]`, putting identity in FEATURES through an undefined "code-type vocabulary page" while MODIFIER had become a Han-identifier type. They are now a frozen registry (§5.5.9, ID = old payload + 1, ID 0 invalid) keyed in the LEMMA concept_id of TYPE_PARAM, which moves from Class B to Class C; the base type of a TYPE_EXPR is a TYPE_PARAM entry; a TYPE_PARAM type variable (flow=LITERAL) has concept_id 0; user-defined types are REFERENCE or NAME_WORK tokens. Axiom E14 and every example are rewritten accordingly. Closes the TYPE_PARAM part of the deferred identity-in-FEATURES item. Author decision of 2026-12-06. |
+| N-10 | Identity of question words, annotations and opaque node kinds | §6.5, §13.2.1 E12, §16.3, §16.5, §16.8.2, App F | NORMATIVE CHANGE: three constructs still carried identity in FEATURES. Question words were a PRONOUN FEATURES code (0=who … 5=why), annotations such as `@staticmethod` a MODIFIER FEATURES code, and the AST_OPAQUE node_kind a DICT_WORD with a FEATURES code from a code vocabulary (with VOCAB_PAGE, retired, as the stated mechanism); App F also wrote an ADJECTIVE as "FEATURES = dict_id". Question words are now the PRONOUN lexical identifier (誰, 什麼, 哪裡, 何時, 怎麼, 為何) with determiner=INTERROGATIVE; annotations the MODIFIER lexical identifier (靜 for static); App F uses ADJECTIVE 質; the node_kind is always a NAME_WORK LITERAL with the construct name in the source language (an opaque construct is not universal). Standard-library names use Class A NAME_WORK entries instead of VOCAB_PAGE. Also FIX: two LITERAL padding counts in §16.3/§16.8.2 now pad to 8 bytes. Author decision of 2026-12-06. |
 
 ### Changelog (r40 → r41)
 
