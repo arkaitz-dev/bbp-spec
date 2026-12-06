@@ -1,6 +1,6 @@
 # BBP: Basque Binary Protocol
 ### A Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
-**Status:** Working Draft (v1.0-draft-r41) — Theoretical Specification. No implementation exists yet.
+**Status:** Working Draft (v1.0-draft-r42) — Theoretical Specification. No implementation exists yet.
 
 Natural language was not designed for machines. It is ambiguous, context-dependent, and relies heavily on positional syntax. Yet, modern AI architecture forces models to use human text as their internal representation for everything: prompts, JSON APIs, inter-agent communication, and Chain-of-Thought reasoning.
 
@@ -14,7 +14,7 @@ BBP is not a new language model; it is a **binary semantic substrate**. It repla
 
 Each 64-bit token is divided into:
 
-- **LEMMA (32 bits):** A typed semantic identifier — concept ID plus ontological category information encoded in the bit layout itself. For verbs, the LEMMA also carries lexical aspect class (Aktionsart) and valency, making structural validation possible without dictionary lookup.
+- **LEMMA (32 bits):** A typed semantic identifier — concept ID plus ontological category information encoded in the bit layout itself. For words and verbs the concept ID is a **Han ideograph** (its Unicode code point) or a synthetic ID for a two-character Han word, computed without any dictionary. For verbs, the LEMMA also carries lexical aspect class (Aktionsart) and valency for the sense in use, making structural validation possible without lookup.
 - **FEATURES (32 bits):** The grammatical and pragmatic context. It encodes semantic roles (29 explicit cases, including ergative-absolutive), tense, aspect, mood, polarity, evidentiality, animacy, honorific register, and more.
 
 By combining these tokens, systems exchange **structured semantic primitives** instead of ambiguous character strings. It is, in the specification's own words, the language of thought that sits at the centre — a typed substrate designed for machine cognition, not human reading.
@@ -71,9 +71,19 @@ BBP-64 extends this universally, incorporating typological coverage from languag
 
 ---
 
+## A Han Lexical Core
+
+Since r42, BBP names concepts with Chinese characters (traditional script) instead of English words. A Chinese character is already a bare lemma — Chinese does not inflect — and it is dense in meaning while leaving grammar to context. BBP supplies exactly that missing context, explicitly, in the FEATURES field: case, number, tense, aspect, evidentiality, person. The two systems are complementary: the character carries *what*, BBP carries *how*.
+
+- A single ideograph is its Unicode code point, so the identifier space is a stable standard that never needs to be synchronised between agents.
+- A lexicalised two-character word (電腦 "computer", 東西 "thing") gets one synthetic ID, computed from the two characters' ranks in a frozen frequency-ordered table of 5,413 traditional characters (`tables/han-rank-v1.txt`, reproducible with `tools/han-rank/`).
+- The Frontier Translator's hardest step — choosing a label for each concept — becomes a closed choice plus composition instead of an open lookup in a growing dictionary.
+
+---
+
 ## Epistemic Status
 
-BBP v1.0-draft-r41 is a **theoretical specification and falsifiable hypothesis**. No toolchain has been implemented. No Frontier Translator has been trained. No Core Engine exists. No empirical data supports or refutes the architecture's core claims.
+BBP v1.0-draft-r42 is a **theoretical specification and falsifiable hypothesis**. No toolchain has been implemented. No Frontier Translator has been trained. No Core Engine exists. No empirical data supports or refutes the architecture's core claims.
 
 The specification defines a micro-experiment (Stage 0) as the first empirical test — a 125M-parameter model trained on a domain-restricted corpus of 50K BBP token pairs, with explicit go/no-go criteria and documented fallback paths if the architecture fails to validate.
 
@@ -81,5 +91,5 @@ The hypothesis is: a neuro-symbolic system built on this specific combination wi
 
 ## Explore Further
 
-Read the [full specification (draft-r41)](https://github.com/arkaitz-dev/bbp-spec/blob/master/bbp-spec.md) to explore the complete token format, the 29-case inventory, the *Inverted Ground Truth* corpus generation methodology, the axiomatic validation framework, and the staged training roadmap.
+Read the [full specification (draft-r42)](https://github.com/arkaitz-dev/bbp-spec/blob/master/bbp-spec.md) to explore the complete token format, the 29-case inventory, the *Inverted Ground Truth* corpus generation methodology, the axiomatic validation framework, and the staged training roadmap.
 
