@@ -7780,6 +7780,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-6 | Complete ontological class declarations | §2.3, §5.0, §5.1 | FIX: the class lists of §2.3 and §5.0 disagreed (§5.0 omitted CONJUNCTION, INTERJECTION, QUANTIFIER), left 21 catalog meta-types without a class (NUM_ORDINAL, NUM_CARDINAL, Group 2, most of Group 6, Group 7, UNKNOWN) — formally UNKNOWN under V-METATYPE-CLASS — and no section carried the mandated per-section declaration line. The §5.0 table is now the single declaration of record and lists every slot, including the reserved ones; the vague clause "Group 5–6 UETs with external concept references" is removed. MODIFIER (0o07), used throughout §5.3 and §6.1, is added to the §5.1 catalog. |
 | N-1 | Ontological Class C — Enumerated | §2.3, §5.0, §5.5 (new) | NORMATIVE CHANGE: third class for meta-types whose concept_id indexes a table frozen in the specification (no growing dictionary, no Compiler entry creation, append-only, ID 0 invalid). Members: MATH_CONSTANT, MATH_OPERATOR, MATH_FUNCTION, MATH_SET, TEMPORAL, MODAL. New §5.5 holds the TEMPORAL registry (WHEN, WHILE, BEFORE, AFTER, DURING and the nine ASPECT_FINE values of §14.2) and the MODAL registry (POSSIBLY, NECESSARILY, PROBABLY, EXCEPTIVE, PROPORTIONAL); §5.4 rule 10 now identifies ASPECT_FINE by its TEMPORAL concept_id. Class B gains the structural meta-types (MATH_VARIABLE, MATH_EXPRESSION, TYPE_*, DISAMBIGUATION, REFERENCE, CONDITIONAL, EVIDENTIAL, CONTROL, PRESUPPOSITION, Group 7, UNKNOWN); NUM_ORDINAL and NUM_CARDINAL take the NUM_NATURAL layout; LEMMA bits below the meta-type of a Class B member whose section defines no layout are reserved and MUST be 0. CONTROL is Class B because its LEMMA carries no identity (its payload registry lives in FEATURES, §11.5). |
 | N-2 | §6.7 Bound Modifier Tokens and §8.5 Extended Reference restored | §6.7 (restored), §8.5 (restored), §3.8, §14.2, App D.4 | NORMATIVE CHANGE (restoration): both sections were cited throughout (§1.6, §3.6, §5.1, §5.4, §12, §13.2.1, glossary, App B) but missing. They are rebuilt from the normative text already present (§1.6, §3.8, §5.4 rules 9–10, §14.2 Compiler mapping, Axioms B7–B11, C5, H_EXT3, App D.5, glossary). New content, required to make the restored text complete: the EVIDENTIAL token layout (value in FEATURES bits 5–2; LITERAL block for EV_OTHER_LITERAL with the value on the END token), the rule that the EVIDENTIAL bound modifier and the UAT's bits 5–2 carry the same value (validator rule V-EV-MATCH; the double encoding is kept by decision of the author), and the fine-aspect token as a TEMPORAL token with an ASPECT_FINE concept_id. Vector EV-1 (D.4) now uses the defined layout (FEATURES 0x0000001C) and its UAT carries the matching evidential bits. |
+| N-3 | Frozen Han rank table and provenance | App K (new), `tables/han-rank-v1.txt`, `tools/han-rank/` | NEW (normative artefact): the rank table used by synthetic lexical IDs — the 5,413 Unihan T1 ideographs ordered by descending character frequency in a script-filtered zhwiki dump — is added to the repository with its SHA-256, the scripts that reproduce it, the input checksums, the measured coverage and stability, licence notices and the deferred items. |
 
 ### Changelog (r40 → r41)
 
@@ -8174,3 +8175,48 @@ Incoherence resolution pass. All 10 incoherencies identified in the r38 review h
 *(All r4 → r5 changes preserved; see previous changelog.)*
 
 ---
+
+---
+
+## Appendix K: Han Rank Table Provenance
+
+The frozen rank table used by synthetic lexical IDs (§5.6) is the file `tables/han-rank-v1.txt` of this repository.
+
+| Property | Value |
+|---|---|
+| SHA-256 | `d5c584086824b9641f056dcebe5e86a08c34047bb0e635dec97eb5a11f389744` |
+| Entries | 5,413 (one ideograph per line, UTF-8, LF, final newline); rank = 0-based line number |
+| Membership | Every Unified_Ideograph whose Unihan `kIRG_TSource` value starts with `T1-` (CNS 11643 plane 1), Unicode 18.0 |
+| Order | Descending character frequency in the corpus below; ties broken by ascending code point |
+| Status | Frozen. The table may only grow by appending; an existing rank never changes (§5.6) |
+
+**Inputs.**
+
+| File | Source | SHA-256 |
+|---|---|---|
+| `Unihan.zip` (Unicode 18.0) | unicode.org/Public/UCD/latest/ucd | `4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e` |
+| `zhwiki-latest-pages-articles-multistream.xml.bz2` (dump of 2026-12-02) | dumps.wikimedia.org | `5367de188ebd9739e6c1b15f498010e5daba86bbe8d835424babf245ea104e15` |
+| `zh_yuewiki-latest-pages-articles.xml.bz2` (dump of 2026-12-02) | dumps.wikimedia.org | `05be3c76499cbb6064f8faa6cb4ba54f0e0e9429c3ecb2ca3c68a253ce98ba17` |
+| `cedict_1_0_ts_utf-8_mdbg.zip` (2026-12-04) | mdbg.net | `e89360a1d95fc5fb8b4ee0c6f0f6477b5e502b24cefcbcb7b009ccc34303fe4f` |
+
+**Method** (scripts in `tools/han-rank/`):
+
+1. `prep.py` extracts the T1 membership and the CC-CEDICT two-character traditional headwords (proper names excluded) used only for validation.
+2. `wikifreq.py` reads each dump, keeps article pages (namespace 0, non-redirect), strips markup and the `-{…}-` script-conversion syntax, and counts Han characters only in paragraphs that contain at least one traditional-only character and no simplified-only character (Unihan variant fields used as a filter, never as a mapping). No text is ever converted between scripts. Pages are split into two halves by ordinal parity to measure stability.
+3. `analyze.py` orders T1 by the zhwiki counts and writes the table.
+
+**Measured properties** (zhwiki: 12,322,928 traditional-script paragraphs kept, 380,636,413 Han character tokens; two-character word occurrences counted as adjacent pairs matching a CC-CEDICT headword, an approximation that does not segment the text):
+
+| Prefix | Character tokens covered | Two-character word tokens with both characters in the prefix | Same, CNS stroke/radical order | CC-CEDICT two-character headwords covered |
+|---|---|---|---|---|
+| 2,697 (23-bit synthetic limit) | 98.6 % | 98.6 % | 53.1 % | 80.1 % |
+| 4,808 | 99.5 % | 99.9 % | 91.5 % | 95.4 % |
+| 5,413 (whole table) | 99.5 % | 99.9 % | 99.9 % | 96.4 % |
+
+- Ranking on one half of the corpus and measuring on the other gives the same coverage to four decimals; the two halves' 2,697-prefixes differ by 42 characters (21 swaps at the boundary).
+- 0.5 % of Han character tokens fall outside T1; 15 T1 entries (radicals and unit characters) never occur and sit at the end of the order.
+- The Cantonese wiki is used only to evaluate a future supplement: Cantonese markers (嘅, 咗, 喺, 佢 …) are not in T1.
+
+**Licences and notices.** Membership derives from the Unicode Character Database (Unihan), used under the Unicode License v3; the copyright and permission notice of that licence applies. The order is a statistic computed by the specification authors over Wikipedia text (CC BY-SA); frequency counts are not an adaptation of that text, and no Wikipedia text is redistributed. CC-CEDICT was used only to measure coverage and is not redistributed. The authors' selection and order are dedicated to the public domain (CC0) in addition to the licence of this specification.
+
+**Deferred.** (1) A Hong Kong / Cantonese supplement (appendable after rank 5,412): automatic selection admits simplified and Japanese forms or drops legitimate Hong Kong forms, so it requires manual review. (2) Cross-check of the T1 membership against the CNS 11643 全字庫 open data (OGDL). (3) Legal confirmation that the Unicode License v3 covers a re-ordered derived extract.
