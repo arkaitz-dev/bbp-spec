@@ -142,7 +142,7 @@ BBP inherits this property by design. Because every token is a typed structure w
 
 **Metaphor in a typed system.** Rather than being eliminated by structural typing, metaphor becomes *formally detectable*. When a BBP stream assigns ERGATIVE case to an abstract concept and pairs it with a physical-motion verb via a NOR-NORK system tag, the type violation (abstract entity in a physical-agent slot) is precisely what identifies the expression as metaphorical. A BBP-native model can learn that certain classes of type violations are productive metaphors, not errors — just as human speakers learn that "time flies" is meaningful precisely because time cannot literally fly. The rigidity does not kill metaphor; it makes metaphor a structured, learnable phenomenon.
 
-**Compositional generalization benchmark.** To validate that productive compositionality is a real property of BBP-native models (not merely a theoretical claim), Phase 3 (§15.5) includes a specific benchmark: train the Core Engine on BBP streams that never contain certain valid field combinations (e.g., CAUSATIVE + SUBJUNCTIVE + DATIVE with a specific class of verbs), then test whether the model can correctly process and generate these held-out combinations. Success on this benchmark would constitute empirical evidence that generative rigidity produces measurable value. This benchmark is defined in Appendix H.8.
+**Compositional generalization benchmark.** To validate that productive compositionality is a real property of BBP-native models (not merely a theoretical claim), Phase 3 (§15.5) includes a specific benchmark: train the Core Engine on BBP streams that never contain certain valid field combinations (e.g., CAUSATIVE + SUBJUNCTIVE + DATIVE with a specific class of verbs), then test whether the model can correctly process and generate these held-out combinations. Success on this benchmark would constitute empirical evidence that generative rigidity produces measurable value. This benchmark is defined in §15.5.5.
 
 ### 1.4 Semantic Granularity: Synsets, Not Senses
 
@@ -496,7 +496,7 @@ These design decisions, taken individually, are usually justified on grounds of 
 
 A consequence follows that is not currently explicit in §15.5. If productive forgetting is a feature, then a Core Engine large enough to *memorise* the training distribution rather than *learn its compositional structure* loses precisely the property that justifies its existence. The familiar scaling-law intuition — *larger is better* — applies to the LLM layers (where surface fluency benefits from scale) and to the Frontier Translator (where idiomatic coverage benefits from scale). It does not apply unconditionally to the Core Engine.
 
-The Core Engine SHOULD be just large enough to internalise the compositional regularities of the BBP space, and no larger. A Core Engine that can memorise specific training instances behaves, with respect to compositional generalisation, more like a conventional LLM than like the architecture this document specifies. The compositional generalisation benchmark (§1.3, Appendix H.8) is therefore not only a validation of BBP's promise — it is also a diagnostic for over-parameterisation. A Core Engine that scores well on memorisation tasks but degrades on held-out compositional combinations is too large. The optimal size is at the elbow of the curve, not at its ceiling.
+The Core Engine SHOULD be just large enough to internalise the compositional regularities of the BBP space, and no larger. A Core Engine that can memorise specific training instances behaves, with respect to compositional generalisation, more like a conventional LLM than like the architecture this document specifies. The compositional generalisation benchmark (§1.3, §15.5.5) is therefore not only a validation of BBP's promise — it is also a diagnostic for over-parameterisation. A Core Engine that scores well on memorisation tasks but degrades on held-out compositional combinations is too large. The optimal size is at the elbow of the curve, not at its ceiling.
 
 This reframes the Core Engine sizing decision: it is not "as large as compute permits", as for current frontier LLMs. It is "as large as compositional learning saturates, no more". The §15.5.5 staged validation gates SHOULD include explicit measurement of memorisation-vs-generalisation balance, and Core Engine scale-up SHOULD be gated on compositional generalisation continuing to improve, not on aggregate loss continuing to decrease.
 
@@ -522,7 +522,7 @@ The claims in this section are architectural readings of design decisions made e
 
 - The functional analogy between the Core Engine and human pre-verbal cognition (§1.12.1) is a structural observation, not a phenomenological claim. Whether functional correspondence at this level entails any deeper form of cognitive emergence — and what status, if any, such emergence would have — is an open question this specification does not adjudicate.
 - The productive forgetting principle (§1.12.2) is a coherent re-reading of design decisions taken on independent grounds. It is testable in the sense that if any of the relevant deduplication mechanisms were relaxed, compositional generalisation should degrade measurably.
-- The Core Engine sizing claim (§1.12.3) is empirically falsifiable by the compositional generalisation benchmark (Appendix H.8) measured across multiple Core Engine scales.
+- The Core Engine sizing claim (§1.12.3) is empirically falsifiable by the compositional generalisation benchmark (§15.5.5) measured across multiple Core Engine scales.
 - The asymmetric dialogue claim (§1.12.4) is empirically falsifiable: an LLM↔Core Engine system should outperform a same-total-parameter LLM-only system on reasoning benchmarks that stress composition and consistency (FOLIO, LogiQA-hard, multi-step planning, theorem proving). If it does not, the architectural advantage of asymmetric dialogue is not real.
 
 These four claims do not commit the specification to any thesis about consciousness, agency, or subjective experience. They commit it to one stronger claim than the rest of §1 makes: that the BBP architecture is not merely an efficient representation, but is *structurally homologous* to the leading functional decomposition of human cognition into pre-verbal substrate and verbal articulation. Whether that homology produces consequences beyond capability is left as an open empirical question.
@@ -995,7 +995,7 @@ Expanded from prior designs to cover documented grammatical number distinctions 
 
 ### 4.8 Noun Classifier (bits 14–17, 4b) — normative category inventory
 
-The bit width is unchanged. The semantic content is redefined: the field no longer attempts to enumerate individual classifiers (an impossible task for languages with hundreds of productive classifiers) but instead encodes the **universal semantic category of classifier**. Language-specific classifiers are handled via the CLF auxiliary token mechanism (see §4.11).
+The bit width is unchanged. The semantic content is redefined: the field no longer attempts to enumerate individual classifiers (an impossible task for languages with hundreds of productive classifiers) but instead encodes the **universal semantic category of classifier**. Language-specific classifiers are handled via the CLF auxiliary token mechanism (see §4.12).
 
 ```
 0x0 = CLF_NONE          (language does not use classifiers, or noun needs none)
@@ -1012,7 +1012,7 @@ The bit width is unchanged. The semantic content is redefined: the field no long
 0xB = CLF_TEMPORAL      (counted time units: days, months, years as counted entities)
 0xC = CLF_SPATIAL       (places, buildings, rooms)
 0xD = CLF_HONORIFIC     (classifier expressing respect toward referent: Japanese 方 kata, 様 sama)
-0xE = CLF_EXTENDED      (language-specific classifier encoded in preceding CLF aux token; see §4.11)
+0xE = CLF_EXTENDED      (language-specific classifier encoded in preceding CLF aux token; see §4.12)
 0xF = CLF_OTHER_LITERAL (classifier in LITERAL block; for classifiers not yet in the dictionary)
 ```
 
@@ -1222,7 +1222,7 @@ Sub-type = language *class*; FEATURES = specific language ID from the **BBP Lang
 | 50 | 0o62 | CONDITIONAL | If/then/else block markers |
 | 51 | 0o63 | TEMPORAL | Before/after/during/while; also fine aspect (Section 6.7.3) |
 | 52 | 0o64 | MODAL | Possibly/necessarily/probably |
-| 53 | 0o65 | EVIDENTIAL | Evidentiality marker (Section 6.7.2) |
+| 53 | 0o65 | EVIDENTIAL | Evidentiality marker (§3.8) |
 | 54 | 0o66 | CONTROL | Stream structure and metadata (see Section 11.5) |
 | 55 | 0o67 | PRESUPPOSITION | Background proposition assumed true; typed by projection behavior (see §6.8) |
 
@@ -3247,7 +3247,7 @@ Arabic obligatory dual marking maps directly to Number=DUAL (0x3):
 
 ### 12.7 Evidential Languages (Turkish, Quechua, Tibetan)
 
-Languages with obligatory evidentiality MUST use the EVIDENTIAL native verb feature field (Section 6.7.2) before every UAT:
+Languages with obligatory evidentiality MUST use the EVIDENTIAL native verb feature field (§3.8) before every UAT:
 
 ```
 Turkish "gelmiş" (reportedly came):
@@ -3477,7 +3477,7 @@ A_CLF2: A CLF auxiliary token (identified by its structural position
     SEVERITY: CRITICAL (error)
 ```
 
-**Elevation quality:** An ELEVATED stream MUST achieve Validator pass rate ≥ 85% (see §2.8.5).
+**Elevation quality:** An ELEVATED stream MUST achieve Validator pass rate ≥ 85%.
 
 ##### Axiom Group B — Structural Consistency
 
@@ -3913,6 +3913,8 @@ K5 (LITERAL-NO-DICT): Encoders MUST NOT emit a LITERAL block for a concept
     exactly matches a dictionary entry is a non-conformance indicator.
     SEVERITY: MAJOR (warning; auto-correct: replace with dictionary token)
 ```
+
+### 13.3 Compiler — BBP-IR to Binary
 
 Takes validated BBP-IR JSON, looks up IDs in vocabulary database, maps labels to bits, outputs binary stream. Zero ambiguity. The Compiler:
 
@@ -4464,18 +4466,18 @@ Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtu
 | # | Feature | Key sections | Minimum per language | Languages where obligatory |
 |---|---------|-------------|---------------------|---------------------------|
 | 1 | Negation (narrow + wide scope) | §6.4 | 2 | All 7 |
-| 2 | TAM basic (4+ tense×aspect combinations) | §3.3.2–3.3.6 | 4 | All 7 |
+| 2 | TAM basic (4+ tense×aspect combinations) | §3.4, §3.6 | 4 | All 7 |
 
 > **Note on TAM minimum:** The TAM feature requires 4 cases (not 2) because the 2-bit tense × 1-bit aspect fields yield 8 core combinations, and meaningful coverage requires exercising at least one combination from each quadrant of the tense×aspect matrix (e.g., PRES+PERF, PRES+IMPERF, PAST+PERF, FUT+IMPERF). Testing only 2 would leave entire tense or aspect values unexercised.
-| 3 | Transitivity alternation (NOR vs NOR-NORK, same entity) | §3.3.1, §12.1 | 2 | All 7 |
-| 4 | Ditransitive (pair table + EXTENDED mode) | §3.3.7 | 2 | ES, EU, TR, JA, AR, EN |
+| 3 | Transitivity alternation (NOR vs NOR-NORK, same entity) | §3.2, §12.1 | 2 | All 7 |
+| 4 | Ditransitive (Indirect person field) | §3.7 | 2 | ES, EU, TR, JA, AR, EN |
 | 5 | Local coreference (REFERENCE backpointer) | §8.1–8.2 | 2 | All 7 |
 | 6 | Subordination (one embedded clause minimum) | §7.2 | 2 | All 7 |
 | 7 | Numbers (inline + LITERAL block) | §10.1–10.2 | 2 | All 7 |
 | 8 | Proper names (LITERAL block + coreference) | §4.3, §8.1 | 2 | All 7 |
-| 10 | Evidentiality (EVIDENTIAL native verb feature field) | §6.7.2 | 2 | TR (mandatory), others optional |
+| 10 | Evidentiality (EVIDENTIAL native verb feature field) | §3.8 | 2 | TR (mandatory), others optional |
 | 11 | Fine aspect (TEMPORAL ASPECT_FINE) | §6.7.3 | 2 | ZH (mandatory), others optional |
-| 12 | TOPICAL case | §4.5.1 (0x11), §12.3 | 2 | JA (mandatory), others optional |
+| 12 | TOPICAL case | §4.5 (0x11), §12.3 | 2 | JA (mandatory), others optional |
 
 **CTS directory structure:**
 
@@ -4497,7 +4499,7 @@ cts/
 ├── ja/                              # Japanese
 ├── ar/                              # Arabic
 ├── en/                              # English
-└── lite_degradation/                # Cross-language degradation tests (§2.8.3)
+└── lite_degradation/                # Cross-language degradation tests
     ├── ext_fallback_001.bbpir
     ├── literal_split_001.bbpir
     ├── unknown_hash_001.bbpir
@@ -5124,7 +5126,7 @@ The distinction between "absent" and "unmarked" is determined by the normative d
     [GO] + [NOR, HYPO, IMPERF, SUBJ, NEG, S:1s]   → ?
   ```
 
-  Success on held-out configurations provides empirical evidence that the model has learned the structure of the feature variation space, not merely token-to-token surface correlations. This is the compositional generalization benchmark defined in Appendix H.8, formulated as an explicit training task rather than a post-hoc evaluation.
+  Success on held-out configurations provides empirical evidence that the model has learned the structure of the feature variation space, not merely token-to-token surface correlations. This is the compositional generalization benchmark defined in §15.5.5, formulated as an explicit training task rather than a post-hoc evaluation.
 
 - [ ] **Stage 2 — Reasoning tasks (months 10-12):** Fine-tune on BBP-encoded reasoning datasets:
   - Logical inference: premises encoded as BBP → conclusion as BBP. Source: FOLIO, LogiQA converted to BBP via synthesis pipeline.
@@ -5154,7 +5156,7 @@ Before investing months in corpus generation for a full Core Engine, a small-sca
 - Generate an additional 10K minimal-contrast pair batches (Stage 1b format) from the same vocabulary subset.
 - Train a small transformer (125M parameters) with two objectives: (a) standard next-token prediction on the 50K corpus; (b) minimal-contrast feature prediction on the 10K pair batches.
 - Evaluate:
-  - **Compositional generalization:** Hold out 20% of valid feature combinations from training. Does the model correctly process and generate these held-out combinations? Target: > 60% accuracy (§1.3 benchmark, Appendix H.8).
+  - **Compositional generalization:** Hold out 20% of valid feature combinations from training. Does the model correctly process and generate these held-out combinations? Target: > 60% accuracy (§1.3 benchmark, §15.5.5).
   - **Embedding disentanglement:** Run linear probes on the model's internal representations. Do independent sub-dimensions emerge aligned with case, aspect, tense, and polarity? (Verifiable without semantic judgment — purely geometric analysis.)
   - **Axiom constraint learning:** Does the model implicitly learn structural constraints (e.g., never generating ERG case with a NOR-system verb)?
   - **REFERENCE resolution:** Can it resolve coreference backpointers correctly?
@@ -5184,7 +5186,7 @@ The Core Engine is considered viable if it achieves ALL of:
   3. Reasoning benchmark accuracy ≥ 80% of text baseline
      at equivalent parameter count (on FOLIO, GSM8K)
   4. Compositional generalization > 90% on held-out
-     field combinations (§1.3, Appendix H.8)
+     field combinations (§1.3, §15.5.5)
 
 If these thresholds are not met after 3 training runs with
 different hyperparameters, the architecture WILL be revised
@@ -5271,8 +5273,8 @@ The Universal Teacher (world-class LLM) was used to generate the corpus but is t
 #### 15.7.3 Protocol Evolution
 
 - [ ] v1.1: Use reserved NOR extended bits (0-3) for evidentiality/allocutive.
-- [x] ~~v1.1: Add inclusive/exclusive distinction for first person plural.~~ **Resolved in r16:** CLUSIVITY native verb feature field (§6.7.5).
-- [x] ~~v1.1: Add antipassive and applicative voice.~~ **Resolved in r16:** VOICE_EXT native verb feature field (§6.7.4).
+- [x] ~~v1.1: Add inclusive/exclusive distinction for first person plural.~~ **Resolved in r16:** CLUSIVITY native verb feature field (§3.9).
+- [x] ~~v1.1: Add antipassive and applicative voice.~~ **Resolved in r16:** VOICE_EXT native verb feature field (§3.5).
 - [x] ~~v1.1: Add stream version header for forward compatibility.~~ **Resolved in r16:** Protocol version in DOC_START Deklinabidea (§11.3).
 - [ ] v1.2+: Meta-cognitive primitives for Core Engine reasoning (HYPOTHESIS, RETRACTION, INFERENCE_STEP) based on research findings from Phase 3.
 - [ ] Ongoing: Maintain the BBP specification, vocabulary database, Language Registry, and Axiomatic Validator axiom set as living documents with semantic versioning.
@@ -7588,8 +7590,7 @@ The following vector pairs MUST be included to verify that the r20→r21 migrati
 
 **Blocking:** This benchmark MUST pass at 100% for all non-reserved field combinations before v1.0-final is declared. Reserved field handling (graceful rejection vs. pass-through) is SHOULD, not MUST.
 
-
-
+### H.2 SIMD Decoding Throughput
 
 **Metrics:**
 
@@ -7745,6 +7746,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-1 | Appendix C bit maps aligned with §2.3 and §3 | App C.1, C.2 | FIX: C.1 declared Verb system as 2 bits (29–28) with bits 31–30 reserved; §3.1, §3.2 (8 codes), §15.5.1 and every Appendix D vector use 3 bits (30–28) with only bit 31 reserved. C.1 now matches. C.1 subject cross-reference corrected (§3.3 Polarity → §3.7 Person fields); C.2 meta-type cross-reference corrected (§2.4 Memory Layout → §5.1 catalog) and the natural-gender LEMMA variant of §2.3 added to C.2. |
 | C-2 | Numeric meta-type codes and 12-bit leftovers | §2.3, §5.1 | FIX: the §2.3 Class B list swapped the octal codes of NUM_COMPLEX and NUM_FRACTION; it now matches §5.1 and §10.1 (NUM_COMPLEX = 0o13, NUM_FRACTION = 0o14). The §5.1 catalog's inline ranges for NUM_NATURAL and NUM_INTEGER, and two catalog notes (SCI_MEDICINE/SCI_CHEMISTRY "High IDs (>4095)", LANG_HUMAN "cannot be encoded in 12 bits"), still described the pre-r33 12-bit layout; they now reflect the 32-bit value (§10.1) and 25-bit concept_id (§2.3). |
 | C-3 | Test-vector arithmetic | App D.4, App H.1.3 | FIX: EV-1 Token 1 placed tense and subject at the pre-BBP-64 bit positions (bits 7 and 4); they are now at bits 16–15 and 14–12, with the 3-bit system field at 30–28 (§3.1). H.1.3: meta-type 0x3F with concept_id 0x1FFFFFF yields LEMMA 0x7FFFFFFF, not 0x7FE00000. |
+| C-4 | Dangling cross-references repointed | §1.3, §1.12, §4.8, §5.1, §12.7, §13.2.1, §15.3, §15.5, App H | FIX: references to sections that no longer exist are repointed to the sections that hold the content: CLF auxiliary tokens §4.11 → §4.12; TAM §3.3.2–3.3.6 → §3.4/§3.6; transitivity §3.3.1 → §3.2; ditransitive §3.3.7 (BBP-32 pair table) → §3.7; evidentiality §6.7.2 → §3.8; VOICE_EXT §6.7.4 → §3.5; CLUSIVITY §6.7.5 → §3.9; TOPICAL §4.5.1 → §4.5; compositional generalization benchmark "Appendix H.8" → §15.5.5 (where its procedure and threshold are defined). Two lost headings restored without content change: §13.3 Compiler (its body had been left under Axiom Group K) and App H.2 SIMD Decoding Throughput (its metrics followed H.1.3 headless). References to the removed §2.8 subsections dropped. |
 
 ### Changelog (r40 → r41)
 
