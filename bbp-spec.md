@@ -600,11 +600,11 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
 **Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks inside the rank table). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
-Members: the lexical meta-types `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07) and the `verb_id` of every Action Token (identifiers defined in §5.6); `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TEMPORAL` (0o63), `MODAL` (0o64) (tables in §5.5).
+Members: the lexical meta-types `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07) and the `verb_id` of every Action Token (identifiers defined in §5.6); `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TYPE_PARAM` (0o27), `TEMPORAL` (0o63), `MODAL` (0o64) (tables in §5.5).
 
 These distinctions MUST be respected by all implementations. A parser encountering a self-descriptive or enumerated meta-type MUST NOT attempt a dictionary lookup for the concept_id field — the field does not contain a dictionary ID. The BBP-IR representation of self-descriptive tokens encodes their structural fields explicitly, not as a dictionary reference. The class hierarchy is detailed in §5.0.
 
@@ -1123,8 +1123,8 @@ The class of every meta-type is declared normatively in the table below; this ta
 | Class | Canonical members |
 |-------|---------|
 | Referential (Class A) | NAME_PERSON, NAME_PLACE, NAME_ORG, NAME_BRAND, NAME_WORK, NAME_EVENT (0o30–0o35); SCI_BIOLOGY, SCI_TAXONOMY, SCI_CHEMISTRY, SCI_PHYSICS, SCI_ASTRONOMY, SCI_MEDICINE (0o40–0o45); LANG_HUMAN, LANG_COMPILED, LANG_INTERPRETED, LANG_WEB, LANG_QUERY, LANG_MARKUP, LANG_MACHINE (0o50–0o56) |
-| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL, NUM_BLOCK (0o10–0o17); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26), TYPE_PARAM (0o27); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
-| Enumerated (Class C) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07) and the verb_id of Action Tokens (§5.6); MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TEMPORAL (0o63), MODAL (0o64) |
+| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL, NUM_BLOCK (0o10–0o17); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
+| Enumerated (Class C) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07) and the verb_id of Action Tokens (§5.6); MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TYPE_PARAM (0o27), TEMPORAL (0o63), MODAL (0o64) |
 | Reserved (no class) | 0o36, 0o37, 0o47, 0o57 — MUST NOT appear in a stream |
 
 **Validator rule (V-METATYPE-CLASS — restatement):** Defined in §2.3. Any meta-type present in a binary stream whose class is not declared in this specification MUST be treated as `UNKNOWN` (0o77). Severity: CRITICAL.
@@ -1673,6 +1673,35 @@ MATH_VARIABLE is Class B: its concept_id is the Unicode code point of the variab
 
 MATH_VARIABLE is Class B rather than Class C although it indexes Unicode: the code point is the variable's name, not a reference to a meaning held in a table, and two different letters denote two different variables by construction.
 
+
+#### 5.5.9 TYPE_PARAM (0o27) Registry — Universal Code Types
+
+The concept_id of a TYPE_PARAM token with flow=UNIT is an ID of this table: the universal primitive and constructor types of programming languages (§16.4). A TYPE_PARAM with flow=LITERAL is a type variable whose name is the LITERAL payload (§16.4); its concept_id MUST be 0. User-defined types are not TYPE_PARAM entries: they are a REFERENCE to their definition or a NAME_WORK token (§16.4). FEATURES: standard Entity layout (flow; grammatical fields unused and 0).
+
+| ID | Name | Source-language spellings (informative) |
+|---|---|---|
+| 0x001 | `void` | void / unit / None (C, Rust, Python, Zig) |
+| 0x002 | `bool` | bool / boolean |
+| 0x003 | `i8` | i8 / int8 / byte |
+| 0x004 | `i16` | i16 / int16 / short |
+| 0x005 | `i32` | i32 / int32 / int |
+| 0x006 | `i64` | i64 / int64 / long |
+| 0x007 | `u8` | u8 / uint8 / unsigned char |
+| 0x008 | `u16` | u16 / uint16 / unsigned short |
+| 0x009 | `u32` | u32 / uint32 / unsigned int |
+| 0x00A | `u64` | u64 / uint64 / unsigned long |
+| 0x00B | `f32` | f32 / float |
+| 0x00C | `f64` | f64 / double |
+| 0x00D | `char` | char / rune |
+| 0x00E | `string` | string / str / String |
+| 0x00F | `array` | array / list / slice / Vec (parameterized) |
+| 0x010 | `map` | map / dict / HashMap (parameterized) |
+| 0x011 | `optional` | optional / Option / Maybe (parameterized) |
+| 0x012 | `result` | result / Result / Either (parameterized) |
+| 0x013 | `pointer` | pointer / reference (parameterized) |
+| 0x014 | `function` | function / closure / Fn (parameterized) |
+
+The source language fixes which entry a spelling maps to (the language column of §16.4); a type with no entry is a NAME_WORK.
 
 ### 5.6 Lexical Identifiers — Han Code Points and Synthetic Words
 
@@ -3941,8 +3970,9 @@ E13: A MATH_EXPRESSION block inside a BBP-AST type annotation position (immediat
      CONST_DECL after the identifier) SHOULD be replaced with TYPE_EXPR.
      SEVERITY: MINOR (warning — backward compatible but semantically ambiguous)
 
-E14: A TYPE_EXPR block MUST contain at least one MODIFIER or TYPE_PARAM as its
-     first child (the base type constructor).
+E14: The first child of a TYPE_EXPR block MUST be its base type constructor:
+     a TYPE_PARAM (registry entry, §5.5.9, or LITERAL type variable), or a
+     REFERENCE / NAME_WORK naming a user-defined generic type.
      SEVERITY: MAJOR (error)
 
 E15: A TYPE_PARAM with flow=LITERAL MUST be followed by its END token before the
@@ -4483,11 +4513,11 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 - `reference_target`: Only for meta_type=REFERENCE. 0-based logical token index.
 - `placeholder_id`: Only for determiner=PLACEHOLDER. Local placeholder ID (0-2047).
 
-**TYPE_EXPR and TYPE_PARAM encoding in BBP-IR.** These meta-types use the standard Entity Object schema with no new fields. The `meta_type` field carries the string `"TYPE_EXPR"` or `"TYPE_PARAM"`. Example:
+**TYPE_EXPR and TYPE_PARAM encoding in BBP-IR.** These meta-types use the standard Entity Object schema with no new fields. The `meta_type` field carries the string `"TYPE_EXPR"` or `"TYPE_PARAM"`; a TYPE_PARAM with flow=UNIT names its registry entry in `value` (§5.5.9). Example:
 
 ```json
 { "type": "ENTITY", "meta_type": "TYPE_EXPR", "flow": "START" }
-{ "type": "ENTITY", "meta_type": "TYPE_PARAM", "flow": "UNIT",
+{ "type": "ENTITY", "meta_type": "TYPE_PARAM", "value": "i32", "flow": "UNIT",
   "declension": { "case": "UNMARKED", "number": "SINGULAR", "determiner": "NONE" } }
 ```
 
@@ -5784,9 +5814,9 @@ Program identifiers (function names, variable names, type names, module names) a
 
 Type annotations in statically typed languages are encoded as UETs within the construct they annotate. BBP-AST provides two mechanisms:
 
-**Inline primitive types:** A CODE_TYPE identifier using a small set of FEATURES values for universal primitive types:
+**Universal types:** A TYPE_PARAM token (flow=UNIT) whose LEMMA concept_id is an entry of the TYPE_PARAM registry (§5.5.9). The registry IDs are the payloads below plus one (ID 0 is invalid):
 
-| Payload | Type | Languages |
+| Payload (ID − 1) | Type | Languages |
 |---------|------|-----------|
 | 0 | void / unit / None | C, Rust, Python, Zig |
 | 1 | bool / boolean | Universal |
@@ -5809,7 +5839,7 @@ Type annotations in statically typed languages are encoded as UETs within the co
 | 18 | pointer / reference | C, Rust, Zig, Go |
 | 19 | function / closure / Fn | Universal (higher-order) |
 
-These are encoded as MODIFIER UETs (0o07) with FEATURES values from a code-type vocabulary page, immediately preceding or following the identifier they annotate.
+A type annotation is a TYPE_PARAM token immediately following the identifier it annotates (or a TYPE_EXPR block, below). A user-defined type is a REFERENCE to its definition or a NAME_WORK token.
 
 **Complex parameterized types:** Use TYPE_EXPR blocks (0o26, flow=START/END) to compose parameterized types, with TYPE_PARAM (0o27) children for type arguments. This replaces the former MATH_EXPRESSION workaround, which is deprecated for type annotation positions (see Axiom E13).
 
@@ -5818,28 +5848,28 @@ These are encoded as MODIFIER UETs (0o07) with FEATURES values from a code-type 
 
 Correct encoding:
 [TYPE_EXPR, flow=START]           → Vec<…>
-  [MODIFIER, FEATURES=ARRAY_TYPE]
+  [TYPE_PARAM, array]             → LEMMA concept_id 0x00F
   [TYPE_EXPR, flow=START]         → Option<…>
-    [MODIFIER, FEATURES=OPTIONAL_TYPE]
-    [TYPE_PARAM, FEATURES=I32_TYPE, flow=UNIT]    → i32
+    [TYPE_PARAM, optional]        → 0x011
+    [TYPE_PARAM, i32]             → 0x005
   [TYPE_EXPR, flow=END]
 [TYPE_EXPR, flow=END]
 
 Deprecated encoding (MINOR warning per Axiom E13):
 [MATH_EXPRESSION, flow=START]
-  [MODIFIER, FEATURES=ARRAY_TYPE]
+  [TYPE_PARAM, array]
   [MATH_EXPRESSION, flow=START]
-    [MODIFIER, FEATURES=OPTIONAL_TYPE]
-    [MODIFIER, FEATURES=I32_TYPE]
+    [TYPE_PARAM, optional]
+    [TYPE_PARAM, i32]
   [MATH_EXPRESSION, flow=END]
 [MATH_EXPRESSION, flow=END]
 ```
 
-**Semantics of TYPE_EXPR (0o26):** A block (flow=START/END) that wraps a compound parameterized type expression. A TYPE_EXPR block contains a base type (MODIFIER UET with a code-type FEATURES value) followed by zero or more TYPE_PARAM or nested TYPE_EXPR tokens for type arguments. Type argument ordering follows source-language declaration order (left-to-right for most languages, consistent with generic bracket notation `F<A, B>`).
+**Semantics of TYPE_EXPR (0o26):** A block (flow=START/END) that wraps a compound parameterized type expression. A TYPE_EXPR block contains a base type (a TYPE_PARAM registry entry, or a REFERENCE / NAME_WORK for a user-defined generic type) followed by zero or more TYPE_PARAM or nested TYPE_EXPR tokens for type arguments. Type argument ordering follows source-language declaration order (left-to-right for most languages, consistent with generic bracket notation `F<A, B>`).
 
 **Semantics of TYPE_PARAM (0o27):** An atomic type parameter or type variable. In the context of a TYPE_EXPR, it represents a concrete type argument (e.g., `i32` in `Vec<i32>`). In the context of a FUNC_DEF or TYPE_DEF with a GENERIC_PARAM block, it represents an abstract type variable (e.g., `T` in `fn identity<T>(x: T) -> T`).
 
-TYPE_PARAM uses flow=UNIT for concrete types (FEATURES points to the primitive type table above, or to a lemma ID for named types). For abstract type variables (generic parameters), TYPE_PARAM uses flow=LITERAL to carry the variable name.
+TYPE_PARAM uses flow=UNIT for the universal types, with the registry ID in its LEMMA concept_id (§5.5.9). For abstract type variables (generic parameters), TYPE_PARAM uses flow=LITERAL to carry the variable name, with concept_id 0. User-defined types are REFERENCE or NAME_WORK tokens, not TYPE_PARAM.
 
 **Generic type variable declaration** in a GENERIC_PARAM block:
 
@@ -5883,7 +5913,7 @@ BBP-AST uses the same START/END stack mechanics defined in Section 7. Programmin
   [CONTROL, FUNC_DEF, flow=START]                          depth 1→2
     [NAME_WORK, LITERAL, "factorial", ...]                 depth 2  (func name)
     [NAME_WORK, LITERAL, "n", UNIT]                        depth 2  (param)
-    [MODIFIER, FEATURES=U64_TYPE]                           depth 2  (param type)
+    [TYPE_PARAM, u64]                                      depth 2  (param type)
 
     [CONTROL, CONDITIONAL, flow=START]                     depth 2→3
       [CONTROL, COND_BRANCH, flow=START]                   depth 3→4
@@ -5979,19 +6009,19 @@ CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF.
 
   [CONTROL, VAR_DECL, flow=START]                    → field
     [NAME_WORK, LITERAL, "x", UNIT]
-    [MODIFIER, FEATURES=F64_TYPE]
+    [TYPE_PARAM, f64]
   [CONTROL, VAR_DECL, flow=END]
 
   [CONTROL, VAR_DECL, flow=START]                    → field
     [NAME_WORK, LITERAL, "y", UNIT]
-    [MODIFIER, FEATURES=F64_TYPE]
+    [TYPE_PARAM, f64]
   [CONTROL, VAR_DECL, flow=END]
 
   [CONTROL, FUNC_DEF, flow=START]                    → method
     [NAME_WORK, LITERAL, "distance_to", ...]
     [NAME_WORK, LITERAL, "other", UNIT]              → parameter
     [REFERENCE, FEATURES→"Point"]                     → parameter type
-    [MODIFIER, FEATURES=F64_TYPE]                     → return type
+    [TYPE_PARAM, f64]                                 → return type
     — body —
     [CONTROL, RETURN, flow=UNIT]
     [MATH_EXPRESSION, flow=START]
@@ -8075,6 +8105,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-14 | BBP-IR, roadmap and BBP-AST chapters tidied | §13.6.6, §14.2, §14.3, §15.2, §15.3.0, §15.3.5, §15.4.1, §15.4.4, §15.5.1, §15.6, §15.9, §16.1, §16.5, §16.7.2, §16.7.3, §16.11 | FIX (full r42 re-read): LITERAL and "out-of-dictionary" metrics become the unknown-primitive rate (LITERAL blocks that are not rigid designators, §13.6.3); the removed BBP-32 pair table and EXTENDED mode are dropped from the Compiler mapping, a CTS item and two scorecard rows; the §14.3 MATH_EXPRESSION `"value": "condition"` (no wire encoding) is removed; the synthesis pipeline draws validity from its own per-use table instead of dictionary constraints; English bootstrap reason (1), world knowledge, Renderer lexicons and the Arabic row no longer cite the lexical dictionary; the Teacher prompt checklist gains the §5.6 encoder rules; the CTS table numbering (rows 9–11) and minimum fixture count (11 features, 168) are corrected and its number row covers NUM_BLOCK; §16.5 maps Python `/` to div_true and `//` to div_floor; `sqrt` in §16.7.2 is a MATH_FUNCTION; the §16.7.3 lambdas use LAMBDA (0x07D) instead of anonymous FUNC_DEF; §15.5.1 notes that NUM_* value tokens use a value embedding path. |
 | C-15 | BBP-CoT and appendices: vectors and leftovers | §17.1, §17.4, §17.6, §17.7, §17.8, App A, C.1, C.2, D.1–D.4, E.2, F, G, H.1.1–H.1.3, H.2, I.1, K | FIX (full r42 re-read): the BBP-CoT payloads disagreed with their comments and with §17.2 — six meta-cognitive values corrected (INFERENCE_STEP rule, CONCLUSION strength and basis count, QUERY type, EVIDENCE type and ids) and every CONFIDENCE value, still on the pre-r16 0–4000 scale, rewritten as (calibration<<10)|value with the 0–4000 figures scaled to 0–1000, including the heuristic threshold (625); CoT no longer promises "guaranteed-correct" results (S-3); vector EV-1 Token 1, left incomplete, is computed (ACHIEVEMENT, INTRANS_UNACCUSATIVE, 來: LEMMA 0xB2004F86, FEATURES 0x0000B01C); UET-3 gains its FEATURES word (0x02441000) and follows UET-2; the D.1 note and the UET-1 diagram show Entity FEATURES bits 31–30 as flow; E.2 LITERAL payloads are padded to 8 bytes; H.1.1 lists r42 verb_id validity boundaries, H.1.3 states that lexical identifiers are not migrated, H.2 measures variable-length block density instead of the undefined "EXT" token, I.1 scopes migration to Class A; C.1 lists UNSPECIFIED, C.2 and H.1.2 the vital_status bits; the glossary gains the r42 terms and loses the removed EXTENDED pair-table entry; App G historical rows are annotated; App K describes the 15 zero-frequency entries correctly (rare characters, not radicals or units). |
 | N-8 | BBP-IR carries every field the Frontier Translator decides | §14.1, §14.2, §14.3 | NORMATIVE CHANGE: the IR had no field for Aktionsart and valency, which S-2 made per-use decisions of the Frontier Translator, nor for three other wire fields: natural_gender (§2.3), the NUM_BLOCK kind (§10.2) and the EXECUTABLE flag (§10.3.1). The deterministic Compiler therefore had no source for them. The Action Object gains `aktionsart` and `valency`, the Entity Object `natural_gender`, `num_kind` and `executable`, each only for the meta-types that use it and defaulting to the zero code; the Compiler copies them and never infers them. The §14.3 example shows them (wire values unchanged). Author decision of 2026-12-06. |
+| N-9 | TYPE_PARAM registry of universal code types | §2.3, §5.0, §5.5.9 (new), §13.2.1 E14, §14.1, §16.4, §16.6, §16.7.2 | NORMATIVE CHANGE: the 20 universal code types of §16.4 were written `[MODIFIER, FEATURES=I32_TYPE]` or `[TYPE_PARAM, FEATURES=I32_TYPE]`, putting identity in FEATURES through an undefined "code-type vocabulary page" while MODIFIER had become a Han-identifier type. They are now a frozen registry (§5.5.9, ID = old payload + 1, ID 0 invalid) keyed in the LEMMA concept_id of TYPE_PARAM, which moves from Class B to Class C; the base type of a TYPE_EXPR is a TYPE_PARAM entry; a TYPE_PARAM type variable (flow=LITERAL) has concept_id 0; user-defined types are REFERENCE or NAME_WORK tokens. Axiom E14 and every example are rewritten accordingly. Closes the TYPE_PARAM part of the deferred identity-in-FEATURES item. Author decision of 2026-12-06. |
 
 ### Changelog (r40 → r41)
 
