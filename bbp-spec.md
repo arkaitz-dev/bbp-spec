@@ -2231,8 +2231,9 @@ LEMMA (32b):
                                 NUM_ORDINAL=0o15, NUM_CARDINAL=0o16)
   bit  24     : sign           (0=positive/zero, 1=negative)
                                (always 0 for NUM_NATURAL)
-  bits 23-20  : magnitude      (4b) floor(log₂(|value|)), clamped 0–15
-                               (0 when value=0)
+  bits 23-20  : magnitude      (4b) clamp(floor(log₂(|value|)), 0, 15)
+                               (0 when value=0 or |value|<1;
+                                15 for ±∞ and NaN)
   bit  19     : parity         (0=even, 1=odd)
                                (meaningful for NUM_NATURAL, NUM_INTEGER,
                                 NUM_ORDINAL and NUM_CARDINAL;
@@ -2324,12 +2325,21 @@ FEATURES      : standard Entity layout (§4.1): flow; byte length on a LITERAL
 **Large integers — LITERAL block.** For integer values exceeding the 32-bit FEATURES range:
 
 ```
-[NUM_BLOCK kind=BIG_NATURAL, flow=LITERAL, FEATURES=8]   → 64-bit unsigned integer
-[raw bytes: 00 00 00 01 00 00 00 00]                     → value 4,294,967,296 (> 32-bit range)
+[NUM_BLOCK kind=BIG_NATURAL, flow=LITERAL, FEATURES=5]   → 5 value bytes
+[raw bytes: 01 00 00 00 00 00 00 00]                     → 01 00 00 00 00 = 4,294,967,296 (2³²) + 3 bytes 0x00 padding
 [NUM_BLOCK kind=BIG_NATURAL, flow=END,     FEATURES=0]
 ```
 
 Negative large integers use kind=BIG_INTEGER with a two's complement byte string.
+
+**Canonical form of large integers (normative).** Every value has exactly one encoding:
+
+- A NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER is used only when the value does not fit an inline value token: as a standalone integer, when it lies outside both the NUM_NATURAL range (0 … 2³²−1) and the NUM_INTEGER range (−2³¹ … 2³¹−1); inside a fraction, per part, as stated below.
+- The kind follows the sign: BIG_NATURAL for a positive value, BIG_INTEGER for a negative one.
+- The byte string is minimal and big-endian. BIG_NATURAL has no leading 0x00 byte. BIG_INTEGER is the shortest two's complement string: it does not start with an 0xFF byte followed by a byte whose top bit is 1.
+- The END token carries the same `kind` as the opening token.
+
+Any violation is a CRITICAL error (Axiom J8).
 
 LITERAL blocks for numeric types are now rare: only integers exceeding 32-bit range (outside cryptography and combinatorics) require them. For NUM_REAL, the previous requirement of an 8-byte IEEE 754 double LITERAL is eliminated — float32 inline is sufficient for the vast majority of scientific and engineering applications. For NUM_COMPLEX, the LITERAL form is replaced by the compositional START/END block above.
 
@@ -2342,12 +2352,19 @@ LITERAL blocks for numeric types are now rare: only integers exceeding 32-bit ra
 [NUM_BLOCK kind=FRACTION, flow=END, FEATURES=<grammatical fields if applicable>]
 ```
 
-The first inner token MUST be NUM_INTEGER (carrying the numerator as a signed 32-bit value), the second MUST be NUM_NATURAL (carrying the denominator as an unsigned 32-bit value). The sign of the fraction resides in the numerator; the denominator is always positive. Denominators of zero are structurally invalid.
+The first inner part is the numerator, the second the denominator. The sign of the fraction resides in the numerator; the denominator is always positive. Denominators of zero are structurally invalid.
+
+Each part is a single inline token when it fits, and a nested large-integer block otherwise, so every rational value has an exact encoding:
+
+- **Numerator:** a NUM_INTEGER token (signed 32-bit) when −2³¹ ≤ numerator ≤ 2³¹−1; otherwise a nested NUM_BLOCK of kind BIG_NATURAL (positive) or BIG_INTEGER (negative).
+- **Denominator:** a NUM_NATURAL token (unsigned 32-bit) when denominator ≤ 2³²−1; otherwise a nested NUM_BLOCK of kind BIG_NATURAL.
+
+Nested blocks follow the canonical form of large integers above. Example: 1/(2³²+1) is vector NUM-4 in Appendix D.6.
 
 The inline form (FEATURES bits 31–16: numerator uint16; bits 15–0: denominator uint16) remains the **canonical form** for fractions where both components fit in 16 bits. The extended compositional block MUST NOT be used when the inline form suffices. See Axioms J6 and J7.
 
 **Validator rule (numeric coherence):**
-- `magnitude` field in LEMMA MUST equal `floor(log₂(|value|))` for the value in FEATURES (auto-correctable: MAJOR warning if mismatched, auto-correct to the correct value).
+- `magnitude` field in LEMMA MUST equal `clamp(floor(log₂(|value|)), 0, 15)` for the value in FEATURES: 0 when value = 0 or |value| < 1, and 15 for ±∞ and NaN (auto-correctable: MAJOR warning if mismatched, auto-correct to the correct value).
 - `sign` field MUST match the sign of the value in FEATURES (CRITICAL error if mismatched).
 - `parity` field MUST match `value % 2` for NUM_NATURAL and NUM_INTEGER (MAJOR warning if mismatched).
 - For NUM_FRACTION: denominator (FEATURES bits 15–0) MUST NOT be zero (CRITICAL error).
@@ -2388,7 +2405,7 @@ MATH_EXPRESSION START token FEATURES:
 **When EXECUTABLE=1 (normative):**
 - The BBP runtime MUST evaluate the expression upon encountering its END token.
 - The runtime inserts the result token immediately after the END token.
-- The result is a numeric token (NUM_NATURAL, NUM_INTEGER, NUM_REAL, or NUM_FRACTION) of the appropriate type.
+- The result is a numeric token (NUM_NATURAL, NUM_INTEGER, NUM_REAL, or NUM_FRACTION) of the appropriate type, or a NUM_BLOCK when the exact value does not fit an inline token (§10.2). The result is in canonical form (§10.2).
 - The Core Engine does NOT generate the result token. It generates the expression and anticipates that the runtime will resolve it.
 - If evaluation produces an error, the runtime emits a MATH_ERROR token instead of a result. The stream remains structurally valid.
 
@@ -2429,8 +2446,8 @@ A MATH_ERROR does not terminate stream processing. Downstream consumers (other a
 
 ```
 J1: A MATH_EXPRESSION with EXECUTABLE=1 MUST be followed (after its END token)
-    by either a numeric token (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION)
-    or a MATH_ERROR token.
+    by either a numeric result (a NUM_NATURAL, NUM_INTEGER, NUM_REAL or
+    NUM_FRACTION token, or a NUM_BLOCK, §10.2) or a MATH_ERROR token.
     A stream with EXECUTABLE=1 MATH_EXPRESSION and no following result or
     MATH_ERROR is structurally invalid.
     SEVERITY: CRITICAL (error)
@@ -2457,9 +2474,11 @@ J5: Within a NUM_COMPLEX START/END block, the FIRST inner NUM_REAL token MUST
     SEVERITY: CRITICAL (error)
 
 J6: (Extended fraction block structure) A NUM_BLOCK of kind FRACTION
-    MUST contain exactly two tokens: the first MUST be NUM_INTEGER (numerator),
-    the second MUST be NUM_NATURAL (denominator). The denominator MUST NOT be
-    zero. Any other structure is a CRITICAL error.
+    MUST contain exactly two parts. The first (numerator) MUST be a NUM_INTEGER
+    token or a nested NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER; the second
+    (denominator) MUST be a NUM_NATURAL token or a nested NUM_BLOCK of kind
+    BIG_NATURAL. The denominator MUST NOT be zero. Any other structure is a
+    CRITICAL error.
     SEVERITY: CRITICAL (error)
 
 J7: (NUM_FRACTION inline preference) A NUM_BLOCK of kind FRACTION whose
@@ -2467,6 +2486,13 @@ J7: (NUM_FRACTION inline preference) A NUM_BLOCK of kind FRACTION whose
     denominator ≤ 65535) is non-conformant. The inline form MUST be used
     instead. Auto-correct: replace with inline NUM_FRACTION token.
     SEVERITY: MAJOR (auto-correctable)
+
+J8: (Canonical large integers) A NUM_BLOCK of kind BIG_NATURAL or
+    BIG_INTEGER MUST follow the canonical form of §10.2: used only when the
+    value does not fit an inline token (inside a fraction: per part, against
+    int32 for the numerator and uint32 for the denominator); kind chosen by
+    sign; minimal big-endian byte string; END kind equal to the opening kind.
+    SEVERITY: CRITICAL (error)
 ```
 
 #### 10.3.4 Core Engine Training — Mathematical Reasoning Track (M)
@@ -2570,16 +2596,16 @@ When an operation mixes numeric types, the following promotion hierarchy applies
 NUM_NATURAL → NUM_INTEGER → NUM_FRACTION → NUM_REAL
 ```
 
-The result type is the widest type present among the operands. A `NUM_NATURAL` divided by a `NUM_NATURAL` that produces a non-integer result is promoted to `NUM_FRACTION`: inline if p and q fit in 16 bits, otherwise as a NUM_BLOCK of kind FRACTION (§10.2), so that the result stays exact. A subtraction of naturals with a negative result is a `NUM_INTEGER`.
+The result type is the widest type present among the operands. A `NUM_NATURAL` divided by a `NUM_NATURAL` that produces a non-integer result is promoted to `NUM_FRACTION`: inline if p and q fit in 16 bits, otherwise as a NUM_BLOCK of kind FRACTION (§10.2), whose parts may be nested large-integer blocks, so that the result stays exact. A subtraction of naturals with a negative result is a `NUM_INTEGER`.
 
 **Exactness and precision (normative).**
-- Integer and fraction arithmetic is exact. A result outside the 32-bit inline range is emitted as a NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER (§10.2); integer overflow is never silent.
+- Integer and fraction arithmetic is exact. A result outside the 32-bit inline range is emitted as a NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER, and a fraction part outside it as a nested one (§10.2); integer and fraction arithmetic never yields OVERFLOW.
 - NUM_REAL arithmetic uses IEEE 754 binary32 with round-to-nearest, ties-to-even; intermediate results are rounded to binary32 after every operation, and fused multiply-add contraction is not allowed. An infinite result is MATH_ERROR(OVERFLOW); a non-zero result that rounds to zero is MATH_ERROR(UNDERFLOW).
 - `sqrt` is correctly rounded; constants are their correctly rounded binary32 values.
 
 **Canonical form for NUM_FRACTION Runtime output (normative).** The result token emitted by the BBP Runtime after evaluating a MATH_EXPRESSION MUST be in reduced canonical form:
 
-1. The denominator MUST be positive (> 0): uint16 in the inline form, uint32 in the NUM_BLOCK form.
+1. The denominator MUST be positive (> 0): uint16 in the inline form; in the NUM_BLOCK form, a uint32 NUM_NATURAL or, when larger, a nested BIG_NATURAL block.
 2. The sign of the fraction MUST be carried once: in LEMMA bit 24 for the inline form (whose numerator and denominator are unsigned), in the signed numerator for the NUM_BLOCK form (whose wrapper carries no sign).
 3. The fraction MUST be fully reduced (gcd(|numerator|, denominator) = 1).
 
@@ -4225,7 +4251,7 @@ I11 (PRESUP-SPEECH-ACT-INTERACTION): A PRESUPPOSITION block MAY appear
 
 ##### Axiom Group J — Math Execution Consistency
 
-Defined in §10.3.3 (J1–J7), next to the EXECUTABLE flag and MATH_ERROR token it constrains.
+Defined in §10.3.3 (J1–J8), next to the EXECUTABLE flag and MATH_ERROR token it constrains.
 
 ##### Axiom Group K — LITERAL Block Alignment Consistency
 
@@ -7485,6 +7511,24 @@ Vector NUM-3: −100000/3 (NUM_BLOCK kind=FRACTION, §10.2)
   Token 3: NUM_BLOCK END
     LEMMA:    0x1E400000
     FEATURES: (2<<30)          = 0x80000000    flow=END, no grammatical fields
+
+Vector NUM-4: 1/(2³²+1), exact (NUM_BLOCK kind=FRACTION with a nested BIG_NATURAL denominator, §10.2)
+  Token 0: NUM_BLOCK START (FRACTION)
+    LEMMA:    (15<<25)|(1<<22) = 0x1E400000    meta=NUM_BLOCK(0o17), kind=FRACTION(001)
+    FEATURES: (1<<30)          = 0x40000000    flow=START
+  Token 1: NUM_INTEGER numerator (fits int32, so inline)
+    LEMMA:    (9<<25)|(0<<20)|(1<<19)  = 0x12080000   sign=0, magnitude=0, parity=odd
+    FEATURES: 0x00000001                       1
+  Token 2: NUM_BLOCK LITERAL (BIG_NATURAL denominator; 2³²+1 > 2³²−1)
+    LEMMA:    (15<<25)|(2<<22) = 0x1E800000    meta=NUM_BLOCK(0o17), kind=BIG_NATURAL(010)
+    FEATURES: (3<<30)|5        = 0xC0000005    flow=LITERAL, 5 value bytes
+    Raw:      01 00 00 00 01 00 00 00          2³²+1 minimal big-endian + 3 bytes 0x00 padding
+  Token 3: NUM_BLOCK END (BIG_NATURAL)
+    LEMMA:    0x1E800000                       same kind as Token 2
+    FEATURES: (2<<30)          = 0x80000000    flow=END
+  Token 4: NUM_BLOCK END (FRACTION)
+    LEMMA:    0x1E400000
+    FEATURES: (2<<30)          = 0x80000000    flow=END, no grammatical fields
 ```
 
 ---
@@ -8154,6 +8198,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | S-4 | Frontier Translator hierarchy: lexicalization index first | §5.3.6, §13.6.6 | SEMANTICS SHIFT: the NL→BBP hierarchy tried a direct identifier before the lexicalization index. With the Han lexical core almost every lexeme has a direct identifier, so the index was unreachable and the hierarchy contradicted its own example ("bebé" must be LIVING_ENTITY(9606) + 嬰 + 雌, not one DICT_WORD). The order is now index lookup → direct identifier → composition → LITERAL. Why: the index is the curated list of lexemes that BBP expresses as compositions, so it must win over a generic identifier (author decision of 2026-12-06). |
 | N-13 | 23-bit synthetics: strict square of ranks | §5.6.2, §5.6.3 | NORMATIVE CHANGE: a 23-bit field holds values up to 0x110000 + 7,274,495 while 2,697² = 7,273,809, so 687 values decode to pairs (0..686, 2,697). The validity rule accepted them (ranks below the table length, value inside the field) while the capacity table said usable ranks are ≤ 2,696, so two validators could disagree on the same token. Now a synthetic with a rank beyond its field's usable ranks is CRITICAL; the usable space of each field is the full square of its usable ranks. Author decision of 2026-12-06. |
 | S-5 | Runtime error codes: one code per case | §5.5.4, §10.3.2, §10.3.3 J4 | SEMANTICS SHIFT: the same event had two codes — J4 required UNDEFINED for a zero denominator while `div_true` required DIVISION_BY_ZERO, and 0/0 and 0⁰ were listed as UNDEFINED although `pow` evaluates integer exponents ≥ 0 — and UNDEFINED and UNSUPPORTED overlapped for unbound variables. Now: any division or remainder by 0, including 0/0 and in every division and remainder operator, is DIVISION_BY_ZERO; 0^0 = 1 (the convention of programming languages and IEEE 754 pow); a MATH_VARIABLE or MATH_FUNCTION with no bound value is UNDEFINED, as §10.4.1 already said; UNSUPPORTED covers only registry entries, or operand forms of executable entries, that v1.0 does not evaluate. Why: a deterministic runtime needs exactly one result per input (author decision of 2026-12-06). |
+| N-14 | Exact big fractions, canonical large integers, clamped magnitude | §10.1, §10.2, §10.3.1, §10.3.3 J1, J6, J8 (new), §10.4.2, §13.2.1 index, App D.6 NUM-4 (new) | NORMATIVE CHANGE (author decision, full r42 re-read): a NUM_BLOCK FRACTION numerator or denominator that does not fit int32 / uint32 is now a nested BIG_INTEGER or BIG_NATURAL block, so every rational result is exact and integer or fraction arithmetic never yields OVERFLOW (chosen over returning OVERFLOW). Large integers get one canonical encoding, checked by the new Axiom J8 (CRITICAL): a BIG block only when the value does not fit inline (inside a fraction, per part); kind by sign (BIG_NATURAL positive, BIG_INTEGER negative, added so that each value has exactly one form); minimal big-endian bytes; END kind equal to the opening kind. The §10.2 example used 8 bytes with leading zeros for 2³² and now uses the 5 minimal bytes. The magnitude rule is clamp(floor(log₂|v|), 0, 15), with 0 for v = 0 and |v| < 1 and 15 for ±∞ and NaN; the §10.2 validator had demanded the unclamped value. J1 and §10.3.1 admit NUM_BLOCK results. New vector NUM-4: 1/(2³²+1). |
 
 ### Changelog (r40 → r41)
 
