@@ -1501,7 +1501,7 @@ Index lookup is O(k) where k is the length of the longest indexed pattern.
 
 In the NL→BBP direction, the Frontier Translator MUST use the index as a recognition table when the source text contains a surface form present in the index for the source language: the Translator MUST emit the corresponding canonical BBP pattern rather than analysing the form compositionally. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token is non-conformant; the index mandates emitting `LIVING_ENTITY(9606) + ADJECTIVE(嬰 INFANT) + ADJECTIVE(雌 BIOLOGICAL_FEMALE)`.
 
-The full 4-step NL→BBP decision hierarchy (direct identifier → index lookup → compositional decomposition → LITERAL block) is specified in §13.6.6 and governs the ordering relationship between index lookup and other resolution strategies.
+The full 4-step NL→BBP decision hierarchy (index lookup → direct identifier → compositional decomposition → LITERAL block) is specified in §13.6.6 and governs the ordering relationship between index lookup and other resolution strategies.
 
 #### 5.3.7 Index growth (informative)
 
@@ -4468,23 +4468,23 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 **Bidirectionality.** The lexicalization index is used in both directions:
 
 - **BBP → NL (Renderer):** pattern matching selects the lexicalized form.
-- **NL → BBP (Frontier Translator):** when the Translator encounters a lexicalized form in the source language, the index guides it to emit the correct multi-token BBP composition rather than searching for a single dictionary entry. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token for "bebé" is incorrect; the index tells it to emit LIVING_ENTITY(9606) + ADJECTIVE(嬰 INFANT) + ADJECTIVE(雌 BIOLOGICAL_FEMALE).
+- **NL → BBP (Frontier Translator):** when the Translator encounters a lexicalized form in the source language, the index guides it to emit the correct multi-token BBP composition rather than a single lexical identifier. A Translator that sees "bebé" in Spanish and emits a single DICT_WORD token for "bebé" is incorrect; the index tells it to emit LIVING_ENTITY(9606) + ADJECTIVE(嬰 INFANT) + ADJECTIVE(雌 BIOLOGICAL_FEMALE).
 
 **Frontier Translator decision hierarchy — NL→BBP direction (normative).** When mapping a source-language lexeme or phrase to BBP, the Frontier Translator MUST apply the following priority order:
 
 ```
-1. DIRECT IDENTIFIER
+1. LEXICALIZATION INDEX LOOKUP
+   Does the lexeme appear in the lexicalization index for the source language?
+   YES → emit the multi-token BBP composition specified by the index entry.
+   NO  → proceed to step 2.
+
+2. DIRECT IDENTIFIER
    Lexical concept → emit the lexical token (DICT_WORD, ADJECTIVE, Action Token, …)
         with its Han identifier (§5.6): one ideograph, or a synthetic if the
         lexeme is a lexicalised two-character word.
    Named entity, scientific term or language → emit the Class A token with the
         concept_id from the dictionary, if it has an entry.
-   Neither → proceed to step 2.
-
-2. LEXICALIZATION INDEX LOOKUP
-   Does the lexeme appear in the lexicalization index for the source language?
-   YES → emit the multi-token BBP composition specified by the index entry.
-   NO  → proceed to step 3.
+   Neither → proceed to step 3.
 
 3. COMPOSITIONAL DECOMPOSITION
    Can the lexeme be decomposed into a sequence of BBP tokens whose combination
@@ -4503,7 +4503,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
    evaluation set is a failure metric (§15.9).
 ```
 
-**Normative constraint.** Steps 1–3 MUST be attempted in order. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
+**Normative constraint.** Steps 1–3 MUST be attempted in order. The index comes first because it is a curated list of exactly the lexemes whose meaning BBP expresses as a composition; a direct identifier exists for almost any lexeme, so checking it first would make the index unreachable. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
 
 **Publication cadence.** The lexicalization index is versioned and published on the same quarterly schedule as the dictionary, under the same `YYYY-QN` label. Its version is informational (§5.3.7): it is not carried by `ONTOLOGY_VERSION` and MUST NOT affect stream validity.
 
@@ -8145,6 +8145,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-10 | Identity of question words, annotations and opaque node kinds | §6.5, §13.2.1 E12, §16.3, §16.5, §16.8.2, App F | NORMATIVE CHANGE: three constructs still carried identity in FEATURES. Question words were a PRONOUN FEATURES code (0=who … 5=why), annotations such as `@staticmethod` a MODIFIER FEATURES code, and the AST_OPAQUE node_kind a DICT_WORD with a FEATURES code from a code vocabulary (with VOCAB_PAGE, retired, as the stated mechanism); App F also wrote an ADJECTIVE as "FEATURES = dict_id". Question words are now the PRONOUN lexical identifier (誰, 什麼, 哪裡, 何時, 怎麼, 為何) with determiner=INTERROGATIVE; annotations the MODIFIER lexical identifier (靜 for static); App F uses ADJECTIVE 質; the node_kind is always a NAME_WORK LITERAL with the construct name in the source language (an opaque construct is not universal). Standard-library names use Class A NAME_WORK entries instead of VOCAB_PAGE. Also FIX: two LITERAL padding counts in §16.3/§16.8.2 now pad to 8 bytes. Author decision of 2026-12-06. |
 | N-11 | Modifier Precedence Table | §5.2.3, §5.3.2, §5.5, §5.5.10 (new), §13.6.6 | NORMATIVE CHANGE: the canonical modifier order (§5.3.2) and rules V-MOD-ORDER and V-LIVING-5 depended on knowing whether a modifier is taxonomic, developmental, biological sex or vital status — metadata a lexical dictionary used to hold and Han identifiers do not carry, so the rules could not be enforced and the lexicalization index (an exact sequence match) lost its determinism. A frozen table (§5.5.10) now assigns categories 1–4 to 22 ADJECTIVE/MODIFIER Han identifiers (亞種, 變種, 品種; 配子 … 休眠; 雄, 雌; 滅絕, 瀕危, 入侵); every other identifier is category 5; within a category the order is ascending concept_id. The glossed names of §5.2.3 now show their Han identifier; FUNCTIONALLY_EXTINCT is 滅絕 on a taxon with vital_status=ALIVE. Category 1 is included because the same rule needs it. Author decision of 2026-12-06. |
 | N-12 | ONTOLOGY_VERSION: major.minor on the wire, quarterly label informative | §11.3, §13.6.1, §13.6.5, §13.6.6 | NORMATIVE CHANGE: §13.6.1 required the 12-bit major.minor payload of ONTOLOGY_VERSION (§11.3, Axiom Group H) to "reference" a `YYYY-QN` dictionary version, with no mapping between the two. Now `major.minor` is the normative version and the only one encoded; `YYYY-QN` is an informative release label; each release states both. A release that adds entries or annotations increments minor; one that changes an existing assignment (only through a migration table) increments major. `trained_on_dict_version` uses major.minor. The lexicalization index shares the label but its version is informational (as §5.3.7 already said), no longer "covered" by ONTOLOGY_VERSION. Author decision of 2026-12-06. |
+| S-4 | Frontier Translator hierarchy: lexicalization index first | §5.3.6, §13.6.6 | SEMANTICS SHIFT: the NL→BBP hierarchy tried a direct identifier before the lexicalization index. With the Han lexical core almost every lexeme has a direct identifier, so the index was unreachable and the hierarchy contradicted its own example ("bebé" must be LIVING_ENTITY(9606) + 嬰 + 雌, not one DICT_WORD). The order is now index lookup → direct identifier → composition → LITERAL. Why: the index is the curated list of lexemes that BBP expresses as compositions, so it must win over a generic identifier (author decision of 2026-12-06). |
 
 ### Changelog (r40 → r41)
 
