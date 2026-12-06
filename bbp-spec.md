@@ -602,7 +602,7 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
-**Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks inside the rank table). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
+**Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid (except on a TYPE_PARAM type variable, whose LITERAL opening and END tokens carry concept_id 0, §5.5.9), and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks within the usable ranks of its field, §5.6.2). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
 Members: the lexical meta-types `DICT_WORD` (0o00), `PRONOUN` (0o01), `ADJECTIVE` (0o02), `ADVERB` (0o03), `CONJUNCTION` (0o04), `INTERJECTION` (0o05), `QUANTIFIER` (0o06), `MODIFIER` (0o07) and the `verb_id` of every Action Token (identifiers defined in §5.6); `MATH_CONSTANT` (0o20), `MATH_OPERATOR` (0o22), `MATH_FUNCTION` (0o24), `MATH_SET` (0o25), `TYPE_PARAM` (0o27), `TEMPORAL` (0o63), `MODAL` (0o64) (tables in §5.5).
 
@@ -1425,7 +1425,7 @@ These are standard ADJECTIVE lexical identifiers (§5.6; 23-bit field for ADJECT
                           EN → "northern white rhinoceros"
 ```
 
-**Validator rule (V-LIVING-5):** A LIVING_ENTITY token modified by `ADJECTIVE(滅絕 FUNCTIONALLY_EXTINCT)` MUST have `vital_status=ALIVE`. Combining `ADJECTIVE(滅絕 FUNCTIONALLY_EXTINCT)` with `vital_status=EXTINCT` is semantically contradictory: a functionally extinct taxon has living individuals (hence ALIVE); a fully extinct taxon (EXTINCT) has none, making reproductive viability moot. Severity: MAJOR warning.
+**Validator rule (V-LIVING-5):** The FUNCTIONALLY_EXTINCT reading of `ADJECTIVE(滅絕)` exists only with `vital_status=ALIVE`. On a LIVING_ENTITY with `vital_status=EXTINCT`, 滅絕 is the plain 'extinct' reading and only repeats the vital status: the Frontier Translator SHOULD omit it. Severity: MINOR warning (redundant modifier).
 
 #### 5.2.4 Relationship with SCI_BIOLOGY and SCI_TAXONOMY
 
@@ -1536,7 +1536,7 @@ The index grows automatically during Frontier Translator training: patterns that
 
 ### 5.5 Enumerated Registries (Class C)
 
-This section holds the frozen tables of the Class C meta-types (§2.3), the code-point rule of MATH_VARIABLE (§5.5.8) and the modifier precedence table (§5.5.10). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
+This section holds the frozen tables of the Class C meta-types (§2.3), the code-point rule of MATH_VARIABLE (§5.5.8) and the modifier precedence table (§5.5.10). Every registry is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. The modifier precedence table assigns no IDs and follows its own rule (§5.5.10). BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
 
 #### 5.5.1 TEMPORAL (0o63) Registry
 
@@ -1678,7 +1678,7 @@ MATH_VARIABLE is Class B rather than Class C although it indexes Unicode: the co
 
 #### 5.5.9 TYPE_PARAM (0o27) Registry — Universal Code Types
 
-The concept_id of a TYPE_PARAM token with flow=UNIT is an ID of this table: the universal primitive and constructor types of programming languages (§16.4). A TYPE_PARAM with flow=LITERAL is a type variable whose name is the LITERAL payload (§16.4); its concept_id MUST be 0. User-defined types are not TYPE_PARAM entries: they are a REFERENCE to their definition or a NAME_WORK token (§16.4). FEATURES: standard Entity layout (flow; grammatical fields unused and 0).
+The concept_id of a TYPE_PARAM token with flow=UNIT is an ID of this table: the universal primitive and constructor types of programming languages (§16.4). A TYPE_PARAM with flow=LITERAL is a type variable whose name is the LITERAL payload (§16.4); its opening and END tokens MUST carry concept_id 0, the one exception to "ID 0 is invalid". User-defined types are not TYPE_PARAM entries: they are a REFERENCE to their definition or a NAME_WORK token (§16.4). FEATURES: standard Entity layout (flow; grammatical fields unused and 0).
 
 | ID | Name | Source-language spellings (informative) |
 |---|---|---|
@@ -1707,7 +1707,7 @@ The source language fixes which entry a spelling maps to (the language column of
 
 #### 5.5.10 Modifier Precedence Table
 
-The canonical modifier order of §5.3.2 needs to know the category of each modifier, and lexical identifiers carry no metadata. This frozen table assigns categories 1–4 to the ADJECTIVE and MODIFIER lexical identifiers (§5.6) that belong to them; every identifier not listed is category 5. It classifies identifiers that already exist and assigns no IDs; it is append-only like the registries.
+The canonical modifier order of §5.3.2 needs to know the category of each modifier, and lexical identifiers carry no metadata. This frozen table assigns categories 1–4 to the ADJECTIVE and MODIFIER lexical identifiers (§5.6) that belong to them; every identifier not listed is category 5. It classifies identifiers that already exist and assigns no IDs. Because adding an entry would move an identifier out of category 5 and invalidate streams ordered by the old table, the table is frozen for v1: entries are neither added nor removed, and a change requires a new major ONTOLOGY_VERSION.
 
 | Han | Identifier | Gloss | Category |
 |---|---|---|---|
@@ -2440,6 +2440,9 @@ Error codes:
 
   Any division or remainder whose divisor is 0 — including 0/0, in every
   division and remainder operator — is DIVISION_BY_ZERO; 0^0 evaluates to 1.
+  UNSUPPORTED is checked before evaluation: an expression that uses a
+  non-executable registry entry is UNSUPPORTED whatever its operands, so
+  sin(x) with x unbound is UNSUPPORTED, not UNDEFINED.
   0x6-0xF = reserved
 ```
 
@@ -2602,7 +2605,7 @@ NUM_NATURAL → NUM_INTEGER → NUM_FRACTION → NUM_REAL
 The result type is the widest type present among the operands. A `NUM_NATURAL` divided by a `NUM_NATURAL` that produces a non-integer result is promoted to `NUM_FRACTION`: inline if p and q fit in 16 bits, otherwise as a NUM_BLOCK of kind FRACTION (§10.2), whose parts may be nested large-integer blocks, so that the result stays exact. A subtraction of naturals with a negative result is a `NUM_INTEGER`.
 
 **Exactness and precision (normative).**
-- Integer and fraction arithmetic is exact. A result outside the 32-bit inline range is emitted as a NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER, and a fraction part outside it as a nested one (§10.2); integer and fraction arithmetic never yields OVERFLOW.
+- Integer and fraction arithmetic is exact. A result outside the 32-bit inline range is emitted as a NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER, and a fraction part outside it as a nested one (§10.2). Integer and fraction arithmetic yields OVERFLOW only when an exact integer would need more bytes than a LITERAL opening token can state (FEATURES bits 29–0, §4.4); the runtime MAY detect this from the operands' bit lengths before computing.
 - NUM_REAL arithmetic uses IEEE 754 binary32 with round-to-nearest, ties-to-even; intermediate results are rounded to binary32 after every operation, and fused multiply-add contraction is not allowed. An infinite result is MATH_ERROR(OVERFLOW); a non-zero result that rounds to zero is MATH_ERROR(UNDERFLOW).
 - `sqrt` is correctly rounded; constants are their correctly rounded binary32 values.
 
@@ -4371,7 +4374,7 @@ The following invariants apply to all versions of the BBP dictionary and MAY NOT
 1. **IDs are immutable.** Once a Class A `concept_id` is assigned to an entry, that assignment is permanent. IDs are never reused, even if the entry is deprecated.
 2. **The dictionary is append-only.** New entries are added; existing entries are annotated. No entry is deleted.
 3. **Annotations are immutable.** Once an annotation is recorded against an ID, it persists across all future dictionary versions.
-4. **Versioning is explicit.** Every dictionary release carries a normative version `major.minor` — the value of the 12-bit `ONTOLOGY_VERSION` payload (§11.3: major 0–15, minor 0–255) — and an informative release label in `YYYY-QN` format (e.g., `2026-Q1`). Each release states both and so publishes the mapping (e.g., `2026-Q1` = 1.0). A release that only adds entries or annotations increments minor; a release that changes an existing assignment — permitted only through a migration table (§11.3) — increments major and resets minor to 0. The `ONTOLOGY_VERSION` field in `DOC_START` MUST carry the `major.minor` of the dictionary used to compile the stream; the label never appears on the wire.
+4. **Versioning is explicit.** Every dictionary release carries a normative version `major.minor` — the value of the 12-bit `ONTOLOGY_VERSION` payload (§11.3: major 0–15, minor 0–255) — and an informative release label in `YYYY-QN` format (e.g., `2026-Q1`). Each release states both and so publishes the mapping (e.g., `2026-Q1` = 1.0). A release that keeps every existing stream valid increments minor: adding entries or annotations, or recording a merge in a migration table (§11.3), since the merged ID is never reused and stays decodable. A release that would break existing streams increments major and resets minor to 0. The `ONTOLOGY_VERSION` field in `DOC_START` MUST carry the `major.minor` of the dictionary used to compile the stream; the label never appears on the wire.
 
 The rationale for permanent IDs is architectural, not merely pragmatic: BBP streams may represent documents from any historical period. A stream encoding a 12th-century legal text, a 19th-century scientific paper, or a legacy inter-agent exchange must remain interpretable indefinitely. Deleting an ID makes older streams permanently opaque — the worst possible outcome for a protocol intended as durable infrastructure. This design mirrors Unicode, where no codepoint has ever been deleted in the standard's history.
 
@@ -4538,7 +4541,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
    evaluation set is a failure metric (§15.9).
 ```
 
-**Normative constraint.** Steps 1–3 MUST be attempted in order. The index comes first because it is a curated list of exactly the lexemes whose meaning BBP expresses as a composition; a direct identifier exists for almost any lexeme, so checking it first would make the index unreachable. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
+**Normative constraint.** Steps 1–3 MUST be attempted in order. The index comes first because it is a curated list of exactly the lexemes whose meaning BBP expresses as a composition; a direct identifier exists for almost any lexeme, so checking it first would make the index unreachable. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits a direct identifier where the lexicalization index lists a composition is suboptimal but not CRITICAL — however, training MUST incentivize the indexed composition.
 
 **Publication cadence.** The lexicalization index is versioned and published on the same quarterly schedule as the dictionary, under the same `YYYY-QN` label. Its version is informational (§5.3.7): it is not carried by `ONTOLOGY_VERSION` and MUST NOT affect stream validity.
 
@@ -4557,7 +4560,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
   "value": "han_lemma | registry_name | string | number",
   "flow": "UNIT | START | END | LITERAL",
   "byte_length": null,
-  "natural_gender": "UNSPECIFIED | MASCULINE | FEMININE | NEUTER",
+  "natural_gender": "GENDER_UNSPECIFIED | MASCULINE | FEMININE | NEUTER",
   "num_kind": "FRACTION | BIG_NATURAL | BIG_INTEGER",
   "executable": false,
   "declension": {
@@ -4573,8 +4576,8 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 
 - `value`: for lexical meta-types (§5.6), a `han_lemma`: one Han ideograph, or two ideographs when they form one lexicalised word (compiled to a synthetic ID); traditional script. For Class C meta-types, the registry's canonical name (§5.5). For Class A meta-types, the string the dictionary is keyed by (§13.6). For numbers, the number.
 - `byte_length`: Only for flow=LITERAL. Number of raw bytes.
-- `natural_gender`: Only for DICT_WORD, NAME_PERSON, PRONOUN and ADJECTIVE (the gender-extended LEMMA variant, §2.3). Omitted or `UNSPECIFIED` compiles to 00. It records the sex of the referent, set by the Frontier Translator, never the grammatical gender of a word.
-- `num_kind`: Only for NUM_BLOCK tokens (§10.2); the Compiler writes it to LEMMA bits 24–22 of every token of the block.
+- `natural_gender`: Only for DICT_WORD, NAME_PERSON, PRONOUN and ADJECTIVE (the gender-extended LEMMA variant, §2.3). Omitted or `GENDER_UNSPECIFIED` compiles to 00. It records the sex of the referent, set by the Frontier Translator, never the grammatical gender of a word.
+- `num_kind`: Only for NUM_BLOCK tokens (§10.2); the Compiler writes it to LEMMA bits 24–22 of the block's opening and END NUM_BLOCK tokens (inner value tokens and nested blocks carry their own fields).
 - `executable`: Only for a MATH_EXPRESSION token with flow=START; `true` compiles to FEATURES bit 0 = 1 (§10.3.1). Omitted means `false`.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
 - `reference_target`: Only for meta_type=REFERENCE. 0-based logical token index.
@@ -4585,7 +4588,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 ```json
 { "type": "ENTITY", "meta_type": "TYPE_EXPR", "flow": "START" }
 { "type": "ENTITY", "meta_type": "TYPE_PARAM", "value": "i32", "flow": "UNIT",
-  "declension": { "case": "UNMARKED", "number": "SINGULAR", "determiner": "NONE" } }
+  "declension": { "case": "UNMARKED", "number": "UNMARKED", "determiner": "NONE" } }
 ```
 
 ### 14.2 Action Object
@@ -5174,9 +5177,9 @@ For Phase C, the direction is reversed: real NL sentences are given to the Teach
 Phase C pair (lower weight, strictly verified):
   NL (input):   "El tiempo vuela."  ["Time flies"]
   BBP-IR (label, cross-verified):
+    [DISAMBIGUATION, confidence=140, alternatives=1]       ← precedes the uncertain token (§9)
     [tiempo, DICT_WORD, ERG, SINGULAR, DEF, META=ABSTRACT]  ← metaphorical ERG
     [volar, UAT, NOR, PRES, IMPERF, IND, AFF, S:3s]
-    [DISAMBIGUATION, confidence=140, METAPHOR_FLAG=1]
 ```
 
 ##### 15.4.0.5 Frontier LLM Architecture and Scale
@@ -5932,7 +5935,7 @@ Deprecated encoding (MINOR warning per Axiom E13):
 [MATH_EXPRESSION, flow=END]
 ```
 
-**Semantics of TYPE_EXPR (0o26):** A block (flow=START/END) that wraps a compound parameterized type expression. A TYPE_EXPR block contains a base type (a TYPE_PARAM registry entry, or a REFERENCE / NAME_WORK for a user-defined generic type) followed by zero or more TYPE_PARAM or nested TYPE_EXPR tokens for type arguments. Type argument ordering follows source-language declaration order (left-to-right for most languages, consistent with generic bracket notation `F<A, B>`).
+**Semantics of TYPE_EXPR (0o26):** A block (flow=START/END) that wraps a compound parameterized type expression. A TYPE_EXPR block contains a base type (a TYPE_PARAM registry entry, a TYPE_PARAM type variable for a higher-kinded parameter, or a REFERENCE / NAME_WORK for a user-defined generic type) followed by zero or more TYPE_PARAM or nested TYPE_EXPR tokens for type arguments. Type argument ordering follows source-language declaration order (left-to-right for most languages, consistent with generic bracket notation `F<A, B>`).
 
 **Semantics of TYPE_PARAM (0o27):** An atomic type parameter or type variable. In the context of a TYPE_EXPR, it represents a concrete type argument (e.g., `i32` in `Vec<i32>`). In the context of a FUNC_DEF or TYPE_DEF with a GENERIC_PARAM block, it represents an abstract type variable (e.g., `T` in `fn identity<T>(x: T) -> T`).
 
@@ -6169,7 +6172,7 @@ Token M:   [CONTROL, AST_OPAQUE(0x07C), flow=END]
 **Structure rules:**
 
 - The FIRST content token inside an AST_OPAQUE block MUST be a LANG_* UET (Group 5) identifying the source language. This allows renderers to select language-specific handling even when the node content is opaque.
-- The SECOND content token SHOULD identify the `node_kind` — the language-specific construct type. It is a NAME_WORK LITERAL block holding the construct's name in the source language's own terminology (e.g., "lifetime", "decorator", "macro"): an opaque construct is by definition not universal, so it gets no universal identifier.
+- The SECOND content token SHOULD identify the `node_kind` — the language-specific construct type. It is a NAME_WORK LITERAL block holding the construct's name in the source language's own terminology (e.g., "lifetime", "decorator", "macro"): it names the language-specific form, so it gets no universal identifier.
 - Subsequent content MAY be any valid BBP tokens. If the internal structure of the construct is partially representable in universal BBP-AST, it SHOULD be encoded as such. Only the truly non-universal portion should be opaque.
 - An optional `payload_hash` (a NUM_NATURAL with the hash of the original source fragment) MAY follow the node_kind token, enabling external systems to retrieve the original source.
 
@@ -6217,7 +6220,7 @@ A Rust-aware renderer would produce `'a`. A generic renderer would produce `/* R
 [CONTROL, FUNC_DEF, flow=END]
 ```
 
-Note that the decorator's internal structure (a FUNC_CALL) IS representable in universal BBP-AST, so it is encoded as such inside the AST_OPAQUE wrapper. Only the *semantic relationship* between the decorator and the function (which is language-specific) requires the opaque container.
+DECORATOR (0x07E) is a UNIT construct and carries no arguments, so a decorator with arguments uses this AST_OPAQUE form. Note that the decorator's internal structure (a FUNC_CALL) IS representable in universal BBP-AST, so it is encoded as such inside the AST_OPAQUE wrapper. Only the *semantic relationship* between the decorator and the function (which is language-specific) requires the opaque container.
 
 #### 16.8.4 Validation
 
@@ -8204,6 +8207,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-14 | Exact big fractions, canonical large integers, clamped magnitude | §10.1, §10.2, §10.3.1, §10.3.3 J1, J6, J8 (new), §10.4.2, §13.2.1 index, App D.6 NUM-4 (new) | NORMATIVE CHANGE (author decision, full r42 re-read): a NUM_BLOCK FRACTION numerator or denominator that does not fit int32 / uint32 is now a nested BIG_INTEGER or BIG_NATURAL block, so every rational result is exact and integer or fraction arithmetic never yields OVERFLOW (chosen over returning OVERFLOW). Large integers get one canonical encoding, checked by the new Axiom J8 (CRITICAL): a BIG block only when the value does not fit inline (inside a fraction, per part); kind by sign (BIG_NATURAL positive, BIG_INTEGER negative, added so that each value has exactly one form); minimal big-endian bytes; END kind equal to the opening kind. The §10.2 example used 8 bytes with leading zeros for 2³² and now uses the 5 minimal bytes. The magnitude rule is clamp(floor(log₂|v|), 0, 15), with 0 for v = 0 and |v| < 1 and 15 for ±∞ and NaN; the §10.2 validator had demanded the unclamped value. J1 and §10.3.1 admit NUM_BLOCK results. New vector NUM-4: 1/(2³²+1). |
 | N-15 | PRESUPPOSITION and DISAMBIGUATION FEATURES aligned to the flow field | §6.8.1, §9 | NORMATIVE CHANGE (author decision, full r42 re-read): both layouts predated BBP-64 and collided with the Entity flow field at FEATURES bits 31–30. PRESUPPOSITION had bit 31 as an "Entity discriminator" and flow at 30–29; it is now flow 31–30, presupposition_type 29–26, projection_behavior 25–24, bits 23–0 reserved, and the END token carries only flow=END. DISAMBIGUATION gave payload offsets inside the pre-BBP-64 "UET bits 11-22"; it is now flow 31–30 (always UNIT), bits 29–12 reserved, alternatives 11–8, confidence 7–0, with a worked FEATURES value. No existing vector used either layout. |
 | S-6 | Light verbs encoded by their content verb | §6.3 | SEMANTIC SHIFT (author decision, full r42 re-read): §6.3 reserved light-verb IDs 0x0001–0x000F, a verb dictionary range that no longer exists since S-1 (verb_id is a lexical identifier, §5.6). The Frontier Translator now SHOULD emit the content verb (kaam karnā / lan egin → 工作 0x117456, dar un paseo → 散步 0x202956, both within the 25-bit rank limit), and realising it as a light verb construction is a Renderer concern. DICT_WORD + UAT stays legal with no compound-predicate status; no verb_id range is reserved. |
+| S-7 | Consistency fixes after the batch-2 confirmation review | §2.3, §5.2.3 V-LIVING-5, §5.5, §5.5.9, §5.5.10, §10.3.2, §10.4.2, §13.6.1, §13.6.6, §14.1, §15.4.0, §16.4, §16.8.2, §16.8.3 | FIX + SEMANTIC SHIFTS (follow-on of N-8…N-15, S-4…S-6): (1) invariant 4 had made a migration-table merge a major bump, which contradicted invariant 1 and the §11.3 example; a merge keeps old streams valid and now bumps minor, and major is for releases that break streams. (2) The TYPE_PARAM type variable is the one Class C exception to "ID 0 is invalid"; §2.3 "assigned" now means ranks within the usable ranks of the field (N-13). (3) Exact integer arithmetic yields OVERFLOW only past the largest LITERAL byte length. (4) UNSUPPORTED is checked before evaluation and wins over UNDEFINED. (5) V-LIVING-5: 滅絕 on vital_status=EXTINCT is the plain "extinct" reading, redundant rather than contradictory; MAJOR → MINOR. (6) The modifier precedence table is frozen for v1 (an added entry would reorder valid streams) and is exempt from the registry "unlisted IDs are reserved" rule. (7) num_kind sits on the NUM_BLOCK opening and END tokens only; §16.4 admits a type-variable base as E14 does; the §15.4.0 DISAMBIGUATION example drops a non-existent flag and precedes its target; the "suboptimal" sentence of §13.6.6 refers to the indexed composition; the decorator-with-arguments AST_OPAQUE example says why DECORATOR (UNIT) does not fit; the IR uses GENDER_UNSPECIFIED and UNMARKED number on TYPE_PARAM. |
 
 ### Changelog (r40 → r41)
 
