@@ -1815,12 +1815,14 @@ A UET with meta-type ADVERB (0o03) that immediately **precedes or follows** a UA
 
 ### 6.3 Light Verb Constructions
 
-In languages with light verb constructions (Hindi *kaam karnā* = "work do" = "to work", Basque *lan egin* = "work make" = "to work"), a DICT_WORD UET immediately before a UAT whose verb root is a **light verb** (IDs 0x0001–0x000F) forms a compound predicate.
+In languages with light verb constructions (Hindi *kaam karnā* = "work do" = "to work", Basque *lan egin* = "work make" = "to work", Spanish *dar un paseo* = "give a walk" = "to take a walk"), the meaning lies in the noun and the verb supplies only the grammatical frame. BBP encodes the meaning, not the construction: the Frontier Translator SHOULD emit a single UAT whose verb_id is the content verb (§5.6), with the noun's contribution absorbed into it.
 
 ```
-[kaam, DICT_WORD, ABS]                 → "work" (semantic content)
-[karnā, UAT, NOR-NORK, light verb]     → "do" (grammatical frame)
+"kaam karnā" / "lan egin" → [工作, UAT, ...]   → 工作 'work' (verb_id 0x117456)
+"dar un paseo"            → [散步, UAT, ...]   → 散步 'take a walk' (verb_id 0x202956)
 ```
+
+Realising the content verb as a light verb construction is a Renderer concern: a Hindi or Basque Renderer MAY render 工作 as *kaam karnā* / *lan egin*. A DICT_WORD UET followed by a UAT (e.g. when the noun carries its own modifiers) remains legal, but it has no special compound-predicate status: it is an ordinary object and verb. Light verbs have no reserved verb_id range.
 
 ### 6.4 Negation Scope
 
@@ -8201,6 +8203,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | S-5 | Runtime error codes: one code per case | §5.5.4, §10.3.2, §10.3.3 J4 | SEMANTICS SHIFT: the same event had two codes — J4 required UNDEFINED for a zero denominator while `div_true` required DIVISION_BY_ZERO, and 0/0 and 0⁰ were listed as UNDEFINED although `pow` evaluates integer exponents ≥ 0 — and UNDEFINED and UNSUPPORTED overlapped for unbound variables. Now: any division or remainder by 0, including 0/0 and in every division and remainder operator, is DIVISION_BY_ZERO; 0^0 = 1 (the convention of programming languages and IEEE 754 pow); a MATH_VARIABLE or MATH_FUNCTION with no bound value is UNDEFINED, as §10.4.1 already said; UNSUPPORTED covers only registry entries, or operand forms of executable entries, that v1.0 does not evaluate. Why: a deterministic runtime needs exactly one result per input (author decision of 2026-12-06). |
 | N-14 | Exact big fractions, canonical large integers, clamped magnitude | §10.1, §10.2, §10.3.1, §10.3.3 J1, J6, J8 (new), §10.4.2, §13.2.1 index, App D.6 NUM-4 (new) | NORMATIVE CHANGE (author decision, full r42 re-read): a NUM_BLOCK FRACTION numerator or denominator that does not fit int32 / uint32 is now a nested BIG_INTEGER or BIG_NATURAL block, so every rational result is exact and integer or fraction arithmetic never yields OVERFLOW (chosen over returning OVERFLOW). Large integers get one canonical encoding, checked by the new Axiom J8 (CRITICAL): a BIG block only when the value does not fit inline (inside a fraction, per part); kind by sign (BIG_NATURAL positive, BIG_INTEGER negative, added so that each value has exactly one form); minimal big-endian bytes; END kind equal to the opening kind. The §10.2 example used 8 bytes with leading zeros for 2³² and now uses the 5 minimal bytes. The magnitude rule is clamp(floor(log₂|v|), 0, 15), with 0 for v = 0 and |v| < 1 and 15 for ±∞ and NaN; the §10.2 validator had demanded the unclamped value. J1 and §10.3.1 admit NUM_BLOCK results. New vector NUM-4: 1/(2³²+1). |
 | N-15 | PRESUPPOSITION and DISAMBIGUATION FEATURES aligned to the flow field | §6.8.1, §9 | NORMATIVE CHANGE (author decision, full r42 re-read): both layouts predated BBP-64 and collided with the Entity flow field at FEATURES bits 31–30. PRESUPPOSITION had bit 31 as an "Entity discriminator" and flow at 30–29; it is now flow 31–30, presupposition_type 29–26, projection_behavior 25–24, bits 23–0 reserved, and the END token carries only flow=END. DISAMBIGUATION gave payload offsets inside the pre-BBP-64 "UET bits 11-22"; it is now flow 31–30 (always UNIT), bits 29–12 reserved, alternatives 11–8, confidence 7–0, with a worked FEATURES value. No existing vector used either layout. |
+| S-6 | Light verbs encoded by their content verb | §6.3 | SEMANTIC SHIFT (author decision, full r42 re-read): §6.3 reserved light-verb IDs 0x0001–0x000F, a verb dictionary range that no longer exists since S-1 (verb_id is a lexical identifier, §5.6). The Frontier Translator now SHOULD emit the content verb (kaam karnā / lan egin → 工作 0x117456, dar un paseo → 散步 0x202956, both within the 25-bit rank limit), and realising it as a light verb construction is a Renderer concern. DICT_WORD + UAT stays legal with no compound-predicate status; no verb_id range is reserved. |
 
 ### Changelog (r40 → r41)
 
