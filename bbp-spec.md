@@ -4460,6 +4460,9 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
   "value": "han_lemma | registry_name | string | number",
   "flow": "UNIT | START | END | LITERAL",
   "byte_length": null,
+  "natural_gender": "UNSPECIFIED | MASCULINE | FEMININE | NEUTER",
+  "num_kind": "FRACTION | BIG_NATURAL | BIG_INTEGER",
+  "executable": false,
   "declension": {
     "case": "ABS | ERG | DAT | GEN_POSS | GEN_LOC | COM | INS | INE | ALL | ABL | DEST | PART | PROL | MOT | ALL_TERM | ALL_DIR | TOP | ILL | ELA | SUP | SUB | DEL | ADE | VOC | ESS | TRANS | SEM | ABE | UNMARKED",
     "number": "UNMARKED | SINGULAR | DUAL | TRIAL | PAUCAL | PLURAL | COLLECTIVE | DISTRIBUTIVE",
@@ -4473,6 +4476,9 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 
 - `value`: for lexical meta-types (§5.6), a `han_lemma`: one Han ideograph, or two ideographs when they form one lexicalised word (compiled to a synthetic ID); traditional script. For Class C meta-types, the registry's canonical name (§5.5). For Class A meta-types, the string the dictionary is keyed by (§13.6). For numbers, the number.
 - `byte_length`: Only for flow=LITERAL. Number of raw bytes.
+- `natural_gender`: Only for DICT_WORD, NAME_PERSON, PRONOUN and ADJECTIVE (the gender-extended LEMMA variant, §2.3). Omitted or `UNSPECIFIED` compiles to 00. It records the sex of the referent, set by the Frontier Translator, never the grammatical gender of a word.
+- `num_kind`: Only for NUM_BLOCK tokens (§10.2); the Compiler writes it to LEMMA bits 24–22 of every token of the block.
+- `executable`: Only for a MATH_EXPRESSION token with flow=START; `true` compiles to FEATURES bit 0 = 1 (§10.3.1). Omitted means `false`.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
 - `reference_target`: Only for meta_type=REFERENCE. 0-based logical token index.
 - `placeholder_id`: Only for determiner=PLACEHOLDER. Local placeholder ID (0-2047).
@@ -4491,6 +4497,8 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 {
   "type": "ACTION",
   "verb_lemma": "han_lemma",
+  "aktionsart": "UNSPECIFIED | STATE | ACTIVITY | ACHIEVEMENT | ACCOMPLISHMENT | SEMELFACTIVE | CAUSATIVE_BASE",
+  "valency": "UNSPECIFIED | INTRANS_UNACCUSATIVE | INTRANS_UNERGATIVE | TRANSITIVE | DITRANSITIVE | COPULATIVE | AMBITRANSITIVE",
   "morphology": {
     "system": "NOR | NOR_NORK | NOR_NORI | NOR_NORI_NORK",
     "polarity": "AFF | NEG",
@@ -4534,6 +4542,8 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
   "fine_aspect": "EXPERIENTIAL | INCOATIVE | CESSATIVE | ITERATIVE | SEMELFACTIVE | RESULTATIVE | PROSPECTIVE | CONTINUATIVE | HABITUAL"
 }
 ```
+
+**Compiler mapping for `aktionsart` and `valency`:** The Compiler writes them to LEMMA bits 30–28 and 27–25 (§2.3). They are chosen by the Frontier Translator for the sense in which the verb is used (§2.3, S-2); the Compiler copies them and never infers them. Omitted means `UNSPECIFIED` (000).
 
 **Compiler mapping for NOR-NORI-NORK:** The Compiler maps `subject`, `object` and `indirect_object` to the three independent person fields of the Action FEATURES (§3.7).
 
@@ -4581,6 +4591,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
   },
   {
     "type": "ACTION", "verb_lemma": "啟動",
+    "aktionsart": "ACHIEVEMENT", "valency": "TRANSITIVE",
     "morphology": {
       "system": "NOR_NORK", "polarity": "NEG", "aspect": "PERF",
       "voice": "ACTIVE", "mood": "IND", "tense": "PAST",
@@ -8063,6 +8074,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-13 | Stream, mapping and AI-strategy chapters aligned with S-1 | §11.3, §12.0.2.4, §13.1, §13.6.1, §13.6.2, §13.6.3, §13.6.5, §13.6.6 | FIX (full r42 re-read): the migration-table example merged two lexical words (now a Class A merge); English phrasal verbs mapped to English dictionary lemmas (now to Han identifiers, illustrative, with an advisory inventory); the LLM enricher selected "broad synsets" (now Han identifiers, Aktionsart and valency per use); §13.6 still assigned verb_ids, ordered IDs by UD frequency of verbal and abstract entries, cited VerbNet/FrameNet and defined the bias audit over lexical primitives — it now concerns Class A referents only; the incident log and Compiler entry creation are scoped to Class A values; the cross-reference table drops WordNet offsets and UD ranks; the lexicalization-index JSON uses Han lemmas (嬰, 雌) with the uppercase names marked as glosses; the Renderer hierarchy resolves a Han identifier or a Class A entry instead of a synset-level dictionary entry. |
 | C-14 | BBP-IR, roadmap and BBP-AST chapters tidied | §13.6.6, §14.2, §14.3, §15.2, §15.3.0, §15.3.5, §15.4.1, §15.4.4, §15.5.1, §15.6, §15.9, §16.1, §16.5, §16.7.2, §16.7.3, §16.11 | FIX (full r42 re-read): LITERAL and "out-of-dictionary" metrics become the unknown-primitive rate (LITERAL blocks that are not rigid designators, §13.6.3); the removed BBP-32 pair table and EXTENDED mode are dropped from the Compiler mapping, a CTS item and two scorecard rows; the §14.3 MATH_EXPRESSION `"value": "condition"` (no wire encoding) is removed; the synthesis pipeline draws validity from its own per-use table instead of dictionary constraints; English bootstrap reason (1), world knowledge, Renderer lexicons and the Arabic row no longer cite the lexical dictionary; the Teacher prompt checklist gains the §5.6 encoder rules; the CTS table numbering (rows 9–11) and minimum fixture count (11 features, 168) are corrected and its number row covers NUM_BLOCK; §16.5 maps Python `/` to div_true and `//` to div_floor; `sqrt` in §16.7.2 is a MATH_FUNCTION; the §16.7.3 lambdas use LAMBDA (0x07D) instead of anonymous FUNC_DEF; §15.5.1 notes that NUM_* value tokens use a value embedding path. |
 | C-15 | BBP-CoT and appendices: vectors and leftovers | §17.1, §17.4, §17.6, §17.7, §17.8, App A, C.1, C.2, D.1–D.4, E.2, F, G, H.1.1–H.1.3, H.2, I.1, K | FIX (full r42 re-read): the BBP-CoT payloads disagreed with their comments and with §17.2 — six meta-cognitive values corrected (INFERENCE_STEP rule, CONCLUSION strength and basis count, QUERY type, EVIDENCE type and ids) and every CONFIDENCE value, still on the pre-r16 0–4000 scale, rewritten as (calibration<<10)|value with the 0–4000 figures scaled to 0–1000, including the heuristic threshold (625); CoT no longer promises "guaranteed-correct" results (S-3); vector EV-1 Token 1, left incomplete, is computed (ACHIEVEMENT, INTRANS_UNACCUSATIVE, 來: LEMMA 0xB2004F86, FEATURES 0x0000B01C); UET-3 gains its FEATURES word (0x02441000) and follows UET-2; the D.1 note and the UET-1 diagram show Entity FEATURES bits 31–30 as flow; E.2 LITERAL payloads are padded to 8 bytes; H.1.1 lists r42 verb_id validity boundaries, H.1.3 states that lexical identifiers are not migrated, H.2 measures variable-length block density instead of the undefined "EXT" token, I.1 scopes migration to Class A; C.1 lists UNSPECIFIED, C.2 and H.1.2 the vital_status bits; the glossary gains the r42 terms and loses the removed EXTENDED pair-table entry; App G historical rows are annotated; App K describes the 15 zero-frequency entries correctly (rare characters, not radicals or units). |
+| N-8 | BBP-IR carries every field the Frontier Translator decides | §14.1, §14.2, §14.3 | NORMATIVE CHANGE: the IR had no field for Aktionsart and valency, which S-2 made per-use decisions of the Frontier Translator, nor for three other wire fields: natural_gender (§2.3), the NUM_BLOCK kind (§10.2) and the EXECUTABLE flag (§10.3.1). The deterministic Compiler therefore had no source for them. The Action Object gains `aktionsart` and `valency`, the Entity Object `natural_gender`, `num_kind` and `executable`, each only for the meta-types that use it and defaulting to the zero code; the Compiler copies them and never infers them. The §14.3 example shows them (wire values unchanged). Author decision of 2026-12-06. |
 
 ### Changelog (r40 → r41)
 
