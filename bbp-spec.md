@@ -120,13 +120,13 @@ BBP is designed to operate within a multi-layer cognitive architecture where nat
 
 **Layer 2 — Core Cognitive Engine.** A purpose-built LLM (or ensemble of LLMs) that operates exclusively on BBP binary token streams. Its tokenizer consumes 64-bit BBP tokens; its vocabulary is the structured space of valid UAT/UET combinations; its "language" is typed semantic structure. The Core Engine performs reasoning, inference, planning, and generation entirely within BBP.
 
-The separation from natural language is structural, not ontological. The Core Engine's conceptual primitives derive from the BBP dictionary, which is itself grounded in human thought — just as a thinker's concepts are grounded in the world, regardless of which language they think in. What the architecture eliminates is dependence on any *particular* human language: its morphology, its word order, its lexical ambiguities, its implicit scope conventions. The Core Engine does not think in Spanish, nor in English, nor in Japanese — it thinks in BBP, a typed substrate whose rules are derived from universal semantic needs, not from the accidents of any individual tongue. BBP's type system (case inventory, TAM fields, compositionality axioms) acts as a universal grammar for this cognition: rules broad enough to accommodate the full semantic range of human language, fixed enough to make every structural relationship explicit and validatable.
+The separation from natural language is structural, not ontological. The Core Engine's conceptual primitives derive from the Han lexical core (§5.6) and the Class A dictionary (§13.6), both grounded in human thought — just as a thinker's concepts are grounded in the world, regardless of which language they think in. What the architecture eliminates is dependence on any *particular* human language: its morphology, its word order, its lexical ambiguities, its implicit scope conventions. The Core Engine does not think in Spanish, nor in English, nor in Japanese — it thinks in BBP, a typed substrate whose rules are derived from universal semantic needs, not from the accidents of any individual tongue. BBP's type system (case inventory, TAM fields, compositionality axioms) acts as a universal grammar for this cognition: rules broad enough to accommodate the full semantic range of human language, fixed enough to make every structural relationship explicit and validatable.
 
 Its outputs are BBP token streams that are either consumed by other agents (Layer 3) or passed back through Frontier Translators for human-readable rendering.
 
 **Layer 3 — Inter-Agent Communication.** When multiple AI agents collaborate, they exchange BBP binary streams directly over the wire. No natural language is involved. The typed, deterministic nature of BBP ensures that inter-agent messages are unambiguous: there is no parsing uncertainty, no pronoun resolution ambiguity, no scope confusion. BBP serves as the "TCP/IP of semantic communication" — a shared protocol that any compliant agent can produce and consume regardless of its internal architecture.
 
-**Key architectural invariant:** Natural language is a boundary phenomenon. It enters the system through Layer 1 and exits through Layer 1. Everything between — cognition, reasoning, inter-agent dialogue — happens in BBP. This boundary does not imply that the Core Engine reasons with concepts alien to human thought: its semantic primitives are human concepts, encoded in the dictionary. What the boundary guarantees is that no particular human language imposes its structural constraints on the reasoning process. When two agents communicate in BBP directly (Layer 3), there is no translator and no loss at the language boundary — the same way two people who share a language of thought need no interpreter between them.
+**Key architectural invariant:** Natural language is a boundary phenomenon. It enters the system through Layer 1 and exits through Layer 1. Everything between — cognition, reasoning, inter-agent dialogue — happens in BBP. This boundary does not imply that the Core Engine reasons with concepts alien to human thought: its semantic primitives are human concepts, encoded as Han lexical identifiers (§5.6) and Class A dictionary entries. What the boundary guarantees is that no particular human language imposes its structural constraints on the reasoning process. When two agents communicate in BBP directly (Layer 3), there is no translator and no loss at the language boundary — the same way two people who share a language of thought need no interpreter between them.
 
 ### 1.3 Generative Rigidity: Structural Constraint as Creative Engine
 
@@ -166,9 +166,9 @@ The generative rigidity principle has a direct consequence for the design of lex
 
 ### 1.5 Scope and Deliberate Omissions
 
-BBP encodes **logical and grammatical structure**. The following are deliberately excluded from the binary representation and resolved instead by the dictionary layer (BBP ID ↔ natural language database) during rendering:
+BBP encodes **logical and grammatical structure**. The following are deliberately excluded from the binary representation and resolved instead by the Renderer's per-language lexicons (BBP identifier ↔ target-language forms, §1.4) during rendering:
 
-- **Grammatical gender.** Gender carries no semantic information ("mesa" is not more feminine than "table"). The dictionary database stores gender per lemma per target language, and the Renderer applies it during output.
+- **Grammatical gender.** Gender carries no semantic information ("mesa" is not more feminine than "table"). The Renderer's lexicon for each target language stores the grammatical gender of each form, and the Renderer applies it during output.
 - **Honorific registers.** Per-token honorific encoding is handled by the three-dimensional register/honorific field in Entity Token FEATURES (§4, bits 7–2, 6 bits). Complex keigo requires role-assignment metadata provided via the optional HONORIFIC_CONTEXT CONTROL token (§11.5). Phonologically-conditioned lexical honorific forms (e.g., Japanese *いらっしゃる* vs. *いる*) are rendering concerns resolved by the Renderer from structural context.
 - **Morphophonological alternations.** Sandhi, vowel harmony, consonant mutations, and similar phonological processes are rendering concerns, not logical structure.
 - **Natural language text.** BBP binary streams contain no human-readable strings except inside LITERAL blocks (proper names, code snippets, domain-specific identifiers). All semantic content is encoded as typed, numeric token fields.
@@ -207,7 +207,7 @@ These are limits where the pipeline can recover significant semantic content but
 In some Bantu languages (e.g., Luganda, Chichewa), tone functions as a grammatical marker distinguishing tense or aspect. A Frontier Translator can encode the grammatical *consequence* of the tonal distinction (the tense or aspect value in FEATURES) but cannot recover the phonological signal itself. For downstream NL generation, the Renderer can reconstruct the appropriate tonal form from the encoded grammatical value. The residual loss is the phonological signal — unrecoverable from the binary stream, though irrelevant for semantic processing.
 
 **B2. Idiomatic and phonologically-conditioned classifier usage.**
-The normative CLF category inventory (§4) covers the semantically primary classifier function. Some classifiers are selected by phonological or historical convention rather than semantic category (certain Japanese loan-word classifiers, some Cantonese frozen forms). A Frontier Translator will map these to the best-fitting CLF category or CLF_EXTENDED; the specific phonological conditioning is not recoverable from the stream. For most semantic processing purposes this loss is negligible; for high-fidelity phonological rendering it requires Renderer-side dictionary lookup.
+The normative CLF category inventory (§4) covers the semantically primary classifier function. Some classifiers are selected by phonological or historical convention rather than semantic category (certain Japanese loan-word classifiers, some Cantonese frozen forms). A Frontier Translator will map these to the best-fitting CLF category or CLF_EXTENDED; the specific phonological conditioning is not recoverable from the stream. For most semantic processing purposes this loss is negligible; for high-fidelity phonological rendering it requires a Renderer-side lexicon lookup.
 
 **~~B3. Presupposition.~~ → Promoted to Category A (r27)**
 
@@ -230,7 +230,7 @@ Sign languages (ASL, BSL, LSE, and approximately 300 others) use the physical si
 The Core Engine operates over a fixed identifier space: Han code points, synthetic two-character words over a frozen rank table (§5.6), and the Class A dictionary (§13.6). It can combine existing identifiers in novel compositional structures (see §1.10), but it cannot coin new atomic identifiers during inference. A genuinely new concept — one that cannot be expressed by composing existing ideographs and words — requires either a Unicode extension adopted by a specification revision or, for named entities and domain terms, the Class A dictionary pipeline (§13.6). This is not a defect; it is a property of any closed-vocabulary system. The boundary between "novel composition" and "genuinely new atomic concept" is itself an open question at the intersection of linguistics and philosophy of mind.
 
 **C3. The ontological commitment of the universal dictionary.**
-Any universal dictionary is a theory of the world: a set of decisions about which distinctions are conceptually primitive and which are derived. Quine's argument for the indeterminacy of radical translation implies that no such ontology is uniquely correct. Two Frontier Translators applying different dictionary granularity policies to the same input will produce semantically inequivalent streams without either being wrong. BBP's broad-synset approach (§1.4) mitigates this by deferring fine-grained disambiguation to structural context — but the residual ontological commitment is irreducible. It is relocated from the token format to the dictionary construction methodology, where it can at least be made explicit and versioned. The methodology by which this commitment is operationalised — bootstrap sources, promotion criteria, bias audit requirements, and publication cycle — is specified in **§13.6**.
+Any universal dictionary is a theory of the world: a set of decisions about which distinctions are conceptually primitive and which are derived. Quine's argument for the indeterminacy of radical translation implies that no such ontology is uniquely correct. Two Frontier Translators applying different granularity policies to the same input will produce semantically inequivalent streams without either being wrong. BBP's broad-concept-core approach (§1.4) mitigates this by deferring fine-grained disambiguation to structural context — but the residual ontological commitment is irreducible. For lexical concepts it is relocated from the token format to the choice of Han characters and lexicalised words and to the Frontier Translator's semantic decision (§5.6.3), where it can at least be made explicit; for named entities, scientific terms and languages it lives in the Class A dictionary methodology — sources, promotion criteria, bias audit and publication cycle — specified in **§13.6**.
 
 These Category C limits are not problems BBP can address in a future version without a fundamental architectural change. They are documented here as honest scope constraints, not as roadmap items.
 
@@ -248,7 +248,7 @@ This is the token-level analogue of agglutinative morphology: just as Basque bui
 
 1. The bit field in the base token encodes a **semantic category** (coarse-grained, cross-linguistically universal) in its defined bit width.
 2. A **reserved sentinel value** in the field (convention: the highest available value) signals that a language-specific detail is encoded in an auxiliary token immediately preceding the base token.
-3. The **auxiliary token** is a standard 64-bit Entity Token whose LEMMA is a dictionary ID referencing the specific value (classifier, evidential marker, noun class, etc.).
+3. The **auxiliary token** is a standard 64-bit Entity Token whose LEMMA identifies the specific value (a lexical identifier, §5.6, for a classifier; a meta-type of its own with the value in FEATURES for an evidential marker, §6.7.2; etc.).
 
 This pattern has zero cost for languages that do not use the extended value (no auxiliary token emitted), is infinitely extensible without format changes, and preserves the single-token parsability of the base token for all common cases. This pattern is instantiated by the CLF auxiliary token (§4) for noun classifiers.
 
@@ -295,7 +295,7 @@ The hypothesis that a transformer trained exclusively on BBP tokens will develop
 
 BBP achieves sequence length reduction through two independent mechanisms that compound:
 
-**3a. Lexical compression.** BBP collapses multi-token BPE phrases into single 64-bit semantic units. A word like "internationalization" that BPE splits into 4+ subword tokens becomes a single BBP token (one dictionary ID).
+**3a. Lexical compression.** BBP collapses multi-token BPE phrases into single 64-bit semantic units. A word like "internationalization" that BPE splits into 4+ subword tokens becomes a single BBP token (one lexical identifier).
 
 **3b. Preposition elimination.** This is the larger and more systematic source of compression. In analytic languages, every prepositional phrase consists of at least one relational word (the preposition) plus the NP it governs. In a typical English or Spanish text, 25–40% of all tokens are prepositions, articles, and particles that carry no independent semantic content beyond marking a grammatical relation. BBP eliminates all of these: the relation is encoded in the `case` field of the nominal token, at zero additional token cost.
 
@@ -365,7 +365,7 @@ Section §1.8 addresses the empirical uncertainty around the Core Engine hypothe
 
 A text-trained LLM learns associations over the vocabulary of one or more specific languages. Its embedding space reflects the distributional statistics of those languages: what words co-occur in what contexts. A Core Engine trained on BBP streams derived from all human languages operates differently: its vocabulary is the structured space of valid LEMMA × FEATURES combinations, and its training signal is the cross-linguistic semantic structure encoded in those combinations — not the surface statistics of any particular language.
 
-The consequence is geometric. In the Core Engine's embedding space, the concept *home* (as a LEMMA ID) and its structural neighbors are not defined by English collocations or Spanish usage patterns — they are defined by the cross-linguistic distribution of case frames, predicate types, and TAM configurations in which *home* appears across all source languages in the training corpus. The embedding of *home* integrates the German sense of *Heimat* (homeland as cultural belonging), the Finnish sense encoded by the INESSIVE case (being inside and belonging there), and the Quechua sense that grammaticalizes the distinction between the home one is from and the home one currently inhabits. None of these distinctions was privileged by the training setup — they emerge from the structural co-occurrence patterns.
+The consequence is geometric. In the Core Engine's embedding space, the concept *home* (as a lexical identifier, 家) and its structural neighbors are not defined by English collocations or Spanish usage patterns — they are defined by the cross-linguistic distribution of case frames, predicate types, and TAM configurations in which *home* appears across all source languages in the training corpus. The embedding of *home* integrates the German sense of *Heimat* (homeland as cultural belonging), the Finnish sense encoded by the INESSIVE case (being inside and belonging there), and the Quechua sense that grammaticalizes the distinction between the home one is from and the home one currently inhabits. None of these distinctions was privileged by the training setup — they emerge from the structural co-occurrence patterns.
 
 This is a qualitatively different kind of semantic representation. It is not an average of language-specific associations; it is a structurally-grounded integration of cross-linguistic semantic distinctions that exist in the world's languages but may never have been explicitly compared in any text-based corpus.
 
@@ -383,9 +383,9 @@ Different languages lexicalize different regions of semantic space with differen
 
 In a text-trained multilingual model, this asymmetry is a source of noise: the model must learn that the English word "brother" and the Arabic words for "paternal elder brother" and "maternal younger brother" are related but not equivalent. The representations are pulled in different directions by the statistics of each language.
 
-In a Core Engine, the asymmetry is a resource. The LEMMA IDs for fine-grained kinship distinctions in Arabic, the fine-grained snow vocabulary encoded from Inuit, and the fine-grained evidential distinctions from Quechua all coexist in the same embedding space with their full structural context. The Core Engine does not need to choose between them: it can reason at the granularity level that the task requires, using the finer distinctions from whatever language encodes them, even when generating output that will eventually be rendered in a language that lacks those distinctions.
+In a Core Engine, the asymmetry is a resource. The fine-grained kinship distinctions of Arabic, the fine-grained snow vocabulary of Inuit and the fine-grained evidential distinctions of Quechua — expressed as compositions of broad lexical identifiers with modifiers (§5.3), as lexicalised two-character words (§5.6) or as dedicated fields (§3.8) — all coexist in the same embedding space with their full structural context. The Core Engine does not need to choose between them: it can reason at the granularity level that the task requires, using the finer distinctions from whatever language encodes them, even when generating output that will eventually be rendered in a language that lacks those distinctions.
 
-The Renderer (BBP-IR → NL) handles the rendering loss: it projects the Core Engine's fine-grained representation onto the coarser lexical space of the target language, making the discretionary choices that the Core Engine deferred. But the reasoning itself — the inference, the planning, the semantic composition — happens at the maximum available granularity, not at the minimum of the target language.
+The Renderer (BBP-IR → NL) handles the rendering loss: it projects the Core Engine's fine-grained (compositional) representation onto the coarser lexical space of the target language, making the discretionary choices that the Core Engine deferred. But the reasoning itself — the inference, the planning, the semantic composition — happens at the maximum available granularity, not at the minimum of the target language.
 
 #### 1.10.4 Formal detectability of semantic operations
 
@@ -413,7 +413,7 @@ Four independent research traditions converge in supporting the components of th
 
 The correlation between lexical richness and general intelligence is one of the most robust results in cognitive psychology. A person's lexicon is a better predictor of the general factor *g* than any other known cognitive measure (Jensen, 2001; Crawford et al., 1989; Schipolowski, Wilhelm & Schroeders, 2014). The causal mechanism is not trivial: concepts function as **compact mental proxies**. A rich concept — "entropy", "ergativity", "Pasteur" — acts as a compressed representative of an entire network of associated knowledge. The more such proxies are available, the more efficiently complex problems can be handled, because working memory is not taxed reconstructing what long-term memory already holds in structured form.
 
-This reframes the BBP dictionary architecturally. The ~33 million concept_ids addressable in the 25-bit concept space are not merely lexical coverage — they are the inventory of semantic proxies available for Core Engine reasoning. Dictionary richness is a necessary condition for cognitive capacity, exactly as vocabulary is for human intelligence.
+This reframes the BBP identifier space architecturally. The Han lexical core (§5.6: about 10⁵ ideographs plus lexicalised two-character words), the enumerated registries (§5.5) and the Class A dictionary of names, scientific terms and languages (§13.6) are not merely lexical coverage — together with composition (§5.3) they are the inventory of semantic proxies available for Core Engine reasoning. Expressive richness is a necessary condition for cognitive capacity, exactly as vocabulary is for human intelligence.
 
 #### 1.11.2 Pillar 2 — Weak linguistic relativity: the grammar of thought has real cognitive consequences
 
@@ -460,7 +460,7 @@ Cognitive capacity ≈ f(conceptual richness × explicit compositional grammar)
 
 - In humans: rich vocabulary × internalized grammar → high general intelligence.
 - In current LLMs: dense embeddings × unstructured attention → statistical power, compositional fragility.
-- In the Core Engine: dictionary of up to ~33M concepts × pan-linguistic axiomatic grammar → hypothesis of maximum generative compositional capacity.
+- In the Core Engine: Han lexical core + Class A dictionary + composition × pan-linguistic axiomatic grammar → hypothesis of maximum generative compositional capacity.
 
 This hypothesis is not demonstrated — the Stage 0 micro-experiment (§15.5.5) is its first empirical test. But it is no longer speculation without foundation: it has convergent support from cognitive psychology, psycholinguistics, linguistic typology, and neuro-symbolic AI. And its deepest premise — that BBP does not deprive the Core Engine of language but provides the richest one — eliminates the strongest vector of reasonable scepticism.
 
@@ -488,7 +488,7 @@ BBP implements an architectural analogue of this principle, though it is not nam
 
 - **Cross-linguistic deduplication.** *perro*, *dog*, *txakurra*, *犬*, and *كلب* collapse to a single LEMMA ID. The system forgets that there are multiple surface forms; it remembers only the concept.
 - **Preposition and particle elimination (§12.0.2).** Relational surface markers are absorbed into the case field of the nominal token. The system forgets the surface marker; it remembers the relation.
-- **Broad synsets rather than fine senses (§1.4).** The dictionary collapses near-equivalent senses into single IDs disambiguated by structural context. The system forgets fine distinctions stored as separate lexemes; it remembers them as composable structural positions.
+- **Broad synsets rather than fine senses (§1.4).** The Han lexical core collapses near-equivalent senses into single identifiers disambiguated by structural context. The system forgets fine distinctions stored as separate lexemes; it remembers them as composable structural positions.
 
 These design decisions, taken individually, are usually justified on grounds of efficiency or cross-linguistic uniformity. Considered together, they constitute a coherent principle: **the Core Engine is forced to forget exactly the kind of surface information that the cognitive-science literature identifies as the obstacle to abstraction**. The architectural choice is therefore not merely engineering economy. It is the implementation of a cognitive hypothesis: that the substrate of compositional thought must be sparse, and that sparseness must be enforced by the representation, not merely encouraged by training.
 
@@ -619,7 +619,7 @@ These distinctions MUST be respected by all implementations. A parser encounteri
 | `10` | FEMININE | Referent is female / feminine natural gender (e.g. "ternera", "actriz", "reina"). |
 | `11` | NEUTER | Referent is neither / natural gender explicitly not applicable (e.g. collective nouns, abstract referents lexicalized with a gendered form). |
 
-**Distinction from grammatical gender.** The `natural_gender` field encodes **biological or social sex of the referent**, not the grammatical gender class of the word. Grammatical gender (the arbitrary morphological class assignment of "mesa" as feminine in Spanish, "Tisch" as masculine in German) is not encoded in BBP and is handled by the Renderer via dictionary metadata. `natural_gender` is only meaningful where the distinction carries real-world semantic content: "ternera" vs "ternero", "actor" vs "actriz", "he" vs "she".
+**Distinction from grammatical gender.** The `natural_gender` field encodes **biological or social sex of the referent**, not the grammatical gender class of the word. Grammatical gender (the arbitrary morphological class assignment of "mesa" as feminine in Spanish, "Tisch" as masculine in German) is not encoded in BBP and is handled by the Renderer via its per-language lexicon. `natural_gender` is only meaningful where the distinction carries real-world semantic content: "ternera" vs "ternero", "actor" vs "actriz", "he" vs "she".
 
 **Parser behaviour.** The parser reads meta-type before interpreting the remainder of the LEMMA. On encountering a gender-extended meta-type, the parser applies a conditional mask: bits 24–23 are extracted as `natural_gender` and bits 22–0 are extracted as `concept_id`. For all other meta-types, the standard 25-bit concept_id extraction applies. This conditional mask requires no structural change to the parser state machine.
 
@@ -627,7 +627,7 @@ These distinctions MUST be respected by all implementations. A parser encounteri
 
 **Renderer behaviour.** When generating target-language output, the Renderer uses `natural_gender` to select the appropriate lexical form where the target language lexicalizes the distinction, and to determine morphological agreement patterns where required (e.g. adjectival agreement in Romance languages, pronoun selection in English).
 
-The concept_id space is **partitioned by meta-type**: each of the 64 ontological slots has its own address space. For standard meta-types: 33M IDs (25 bits). For gender-extended meta-types (DICT_WORD, NAME_PERSON, PRONOUN, ADJECTIVE): 8M IDs (23 bits). Total unique identifiers across all meta-types: approximately 64 × 8–33M ≈ 1–2 billion, well in excess of any foreseeable dictionary requirement.
+The concept_id space is **partitioned by meta-type**: each of the 64 ontological slots has its own address space. For standard meta-types: 33M IDs (25 bits). For gender-extended meta-types (DICT_WORD, NAME_PERSON, PRONOUN, ADJECTIVE): 8M IDs (23 bits). Total addressable identifiers across all meta-types: approximately 64 × 8–33M ≈ 1–2 billion. The field is a container: for lexical meta-types the usable range is the Valid Han List plus the synthetic range bounded by the rank table (§5.6.2), and for Class C meta-types the registry (§5.5).
 
 **LEMMA layout — Action Token (LEMMA[31] = 1):**
 
@@ -637,7 +637,7 @@ LEMMA [63:32] — Action Token
   bit  31     : 1                    (Action discriminator)
   bits 30-28  : Aktionsart  (3b)     (lexical aspect class — NEW in r21)
   bits 27-25  : valency_class (3b)   (verb valency — NEW in r21)
-  bits 24- 0  : verb_id    (25b)     →  33M verb IDs
+  bits 24- 0  : verb_id    (25b)     →  Han identifier (§5.6)
 ```
 
 **Aktionsart (bits 30–28):** Lexical aspect class per Vendler/Comrie:
@@ -792,7 +792,7 @@ Code | Name | Description
      |      | Used for all direct command forms across languages.
 ```
 
-**Cross-field combinations.** Tense and mood are orthogonal fields; any combination is structurally valid. Semantically unusual combinations (e.g., `IMP + PAST`) may be infrequent but are not prohibited — a Frontier Translator encoding a language-specific form that requires them MUST use the closest normative values. Fine-grained TAM distinctions not expressible within these 4+4 values SHOULD be encoded using `TEMPORAL` (0o63) or `MODAL` (0o64) UET tokens from Group 6 (§6.7).
+**Cross-field combinations.** Tense and mood are orthogonal fields; any combination is structurally valid. Semantically unusual combinations (e.g., `IMP + PAST`) may be infrequent but are not prohibited — a Frontier Translator encoding a language-specific form that requires them MUST use the closest normative values. Fine-grained TAM distinctions not expressible within these 4+4 values SHOULD be encoded using `TEMPORAL` (0o63) or `MODAL` (0o64) UET tokens from Group 6 (registries §5.5.1–§5.5.2; fine aspect as a bound modifier, §6.7.3).
 
 ### 3.7 Person Fields (Subject/Object/Indirect)
 
@@ -850,7 +850,7 @@ Entity Tokens encode nouns, operators, control and structural elements.
 
 ### 4.1 Layout (FEATURES 32b)
 
-The type discriminator (bit 31) and meta-type (bits 30–25) have moved from FEATURES to LEMMA (§2.3). This frees all 32 FEATURES bits for grammatical encoding. The LEMMA is now a self-describing typed semantic identifier: its ontological category is recoverable from the LEMMA alone.
+The type discriminator (bit 31) and meta-type (bits 30–25) have moved from FEATURES to LEMMA (§2.3). This frees all 32 FEATURES bits for grammatical encoding. Exception: value-bearing numeric tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL) carry a 32-bit value and no flow field (§10.1); MATH_OPERATOR, MATH_FUNCTION, MATH_SET and MATH_CONSTANT keep flow and case with bits 24–0 reserved (§5.5.3). The LEMMA is now a self-describing typed semantic identifier: its ontological category is recoverable from the LEMMA alone.
 
 When `LEMMA bit 31 = 0` (Entity Token):
 
@@ -890,9 +890,11 @@ Meta-type is an ontological category (up to 64 values), encoded in LEMMA bits 30
 | 10 | END | closes a block |
 | 11 | LITERAL | announces a raw byte block |
 
+Value-bearing numeric tokens have no flow field: their FEATURES are the value and they are always UNIT (§10.1). A parser reads the meta-type in the LEMMA before interpreting FEATURES bits 31–30.
+
 ### 4.4 LITERAL Blocks (Length + Bytes + Padding)
 
-LITERAL blocks encode raw byte content that cannot be represented by a dictionary concept_id. Their structure MUST be:
+LITERAL blocks encode raw byte content that cannot be represented by a lexical identifier (§5.6), a registry entry (§5.5) or a dictionary concept_id. Their structure MUST be:
 
 1. **Opening token** (flow=LITERAL): LEMMA carries the meta-type; FEATURES carries the **exact byte length** of the raw content (not including padding).
 2. **Raw bytes**: the raw content, followed by 0x00 padding bytes to the next 8-byte boundary.
@@ -973,7 +975,7 @@ Code | Hex  | Name     | Description
      | 0x1F |          |
 ```
 
-Cases 0x00–0x11 cover the original set; cases 0x12–0x1C cover the extended spatial and discourse cases. The full inventory is listed in §4.5.
+Cases 0x00–0x11 cover the original set; cases 0x12–0x1C cover the extended spatial and discourse cases. The table above is the full inventory.
 
 For the semantic definitions, language coverage tables, Teacher instructions, and disambiguation notes for cases ILL, ELA, SUP, SUB, DEL, ADE, VOC, ESS, TRANS, SEM, and ABE, see the Linguistic Challenge Registry (§12.0.1) and the preposition-to-case mapping table (§12.0.2.1).
 
@@ -8020,6 +8022,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-9 | Operator usages rewritten against the registry | §5.1, §10.3.4, §12.0.2, §14.3, §16.5–§16.9, §17.4, App E, App F | FIX (follow-up of N-7): every `FEATURES=<glyph>` and `[MATH_OPERATOR, <glyph>]` notation now names a registry entry (`mul`, `le`, `mod_floor`, …); BBP-IR examples use registry names; §14.3 Token 2 is `gt` = 0x013 (LEMMA 0x24000013) instead of the unassigned "concept=5"; the §16.5 payload table (codes 0–15 never enumerated, overlapping CONTROL constructs) is replaced by a pointer to §5.5.4; member access uses CONTROL PROPERTY_ACCESS (it was encoded twice); `sqrt` is a MATH_FUNCTION; comparatives in §12.0.2 map to `gt`, `lt`, `eq`. Two examples changed shape to satisfy existing rules: the factorial condition in §16.6 and a CONSTRAINT evidence in §17.4 are wrapped in MATH_EXPRESSION (§5.4 rule 1), and the Rust `?` example in §16.9 is an AST_OPAQUE node, since `?` has no v1.0 registry entry. |
 | S-3 | Runtime scope, exactness and error layout stated precisely | §10.3, §10.3.1, §10.3.2, §10.4.1, §10.4.2 | SEMANTICS SHIFT: the runtime was described as evaluating "exact arithmetic, symbolic algebra" and inserting a "guaranteed-correct result", contradicting §10.4.1 (symbolic algebra is v1.1) and float32 NUM_REAL. Now: the executable set is the registry entries marked executable (§5.5); anything else yields the new MATH_ERROR code UNSUPPORTED (0x5); NUM_REAL uses binary32 round-to-nearest-even with per-operation rounding and no FMA contraction; integer and fraction results stay exact — large fractions become NUM_BLOCK FRACTION instead of silently falling to NUM_REAL, and large integers become NUM_BLOCK BIG_* instead of overflowing. FIXES: the EXECUTABLE flag layout reserved bits 1–31 although flow=START sets bit 30 (now: flow 31–30, reserved 29–1, EXECUTABLE bit 0); the MATH_ERROR code occupied bits 31–28, overlapping flow and case (now bits 29–26). Why: a deterministic layer is only useful if its results and limits are exactly specified (review panel, author's adoption, r42). |
 | C-10 | README updated | README.md | EDITORIAL: version references moved to r42; the LEMMA description and a new section "A Han Lexical Core" describe the r42 identifiers. |
+| C-11 | Vision and token chapters aligned with the Han lexical core | §1.1, §1.2, §1.4, §1.5.1, §1.10, §1.11, §2.3, §3.4, §4.1, §4.3, §4.4, §4.5 | FIX (found by the full r42 re-read): prose that still placed lexical concepts, grammatical gender or fine distinctions in a dictionary now refers to the Han lexical core (§5.6), the Renderer lexicons (§1.4) or composition (§5.3); the 33M concept_id space is described as a container whose usable range §5.6.2 and §5.5 define; the TEMPORAL/MODAL pointer goes to their registries (§5.5) instead of §6.7; §4.1 and §4.3 state the no-flow exception of value-bearing NUM_* tokens introduced by N-6; §4.5 no longer points to itself. |
 
 ### Changelog (r40 → r41)
 
