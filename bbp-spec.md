@@ -6248,7 +6248,7 @@ BBP-CoT (Chain of Thought) makes the epistemic status of every reasoning step **
 
 - **Homogeneous with BBP-NL and BBP-AST.** A reasoning chain can contain natural language propositions (BBP-NL), code (BBP-AST), mathematical expressions, or any combination — all in the same 64-bit token stream, all structurally navigable. There is no mode-switching between "thinking" and "programming."
 
-- **Mathematical evidence is exact, not probabilistic.** When a reasoning chain includes EVIDENCE[COMPUTATION] blocks containing MATH_EXPRESSION[EXECUTABLE] tokens (§10.3), the runtime evaluates those expressions deterministically and inserts guaranteed-correct results. This means the *numerical* component of a reasoning chain can be formally verified — the model learns *when* and *why* to compute, while the runtime guarantees *that* the computation is correct. See §10.3 and §17.4 for the normative specification of this interaction.
+- **Mathematical evidence is exact, not probabilistic.** When a reasoning chain includes EVIDENCE[COMPUTATION] blocks containing MATH_EXPRESSION[EXECUTABLE] tokens (§10.3), the runtime evaluates the executable subset (§10.4.1) deterministically under the exactness and rounding rules of §10.4.2 and inserts the result; anything outside that subset yields a MATH_ERROR token instead of a result. This means the *numerical* component of a reasoning chain can be checked mechanically — the model learns *when* and *why* to compute, while the runtime fixes *how* the computation is carried out. See §10.3 and §17.4 for the normative specification of this interaction.
 
 ### 17.2 Meta-Cognitive Primitives — Detailed Specification
 
@@ -6625,13 +6625,13 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
 
-  [INFERENCE_STEP, FEATURES=0x500, flow=UNIT]    → MATHEMATICAL: INDUCTION
-  [CONCLUSION, flow=START, FEATURES=0x301]       → STRONG, basis=0, id=1
+  [INFERENCE_STEP, FEATURES=0x503, flow=UNIT]    → MATHEMATICAL: INDUCTION_STEP
+  [CONCLUSION, flow=START, FEATURES=0x231]       → STRONG, basis=3, id=1
     [REFERENCE, FEATURES→HYPOTHESIS token]
     [DICT_WORD, "confirm", ABS]
     [UAT, NOR-NORK, PRES, PERF, AFF, S:HURA, O:HURA]
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=3400, flow=UNIT]
+  [CONFIDENCE, FEATURES=0x752, flow=UNIT]        → SELF_ASSESSED, value=850
 
 [CONTROL, REASONING_END, flow=END]
 ```
@@ -6658,19 +6658,19 @@ A single reasoning chain can alternate between NL propositions, code analysis, a
 ```
 [CONTROL, REASONING_START, flow=START]
 
-  [QUERY, flow=START, FEATURES=0x004]            → VERIFICATION query
+  [QUERY, flow=START, FEATURES=0x400]            → VERIFICATION query
     — "Is this function O(n)?" —
   [QUERY, flow=END]
 
-  [EVIDENCE, flow=START, FEATURES=0x001]         → PREMISE
+  [EVIDENCE, flow=START, FEATURES=0x101]         → PREMISE, id=1
     — NL: "Recursive call reduces n by 1 each time" —
   [EVIDENCE, flow=END]
 
-  [EVIDENCE, flow=START, FEATURES=0x301]         → COMPUTATION
+  [EVIDENCE, flow=START, FEATURES=0x302]         → COMPUTATION, id=2
     — BBP-AST: the recursive call structure —
   [EVIDENCE, flow=END]
 
-  [EVIDENCE, flow=START, FEATURES=0x001]         → PREMISE
+  [EVIDENCE, flow=START, FEATURES=0x103]         → PREMISE, id=3
     — MATH: T(n) = T(n-1) + O(1) —
     [MATH_EXPRESSION, flow=START]
       — ... mathematical recurrence relation ... —
@@ -6678,10 +6678,10 @@ A single reasoning chain can alternate between NL propositions, code analysis, a
   [EVIDENCE, flow=END]
 
   [INFERENCE_STEP, FEATURES=0x503, flow=UNIT]    → MATH: INDUCTION_STEP
-  [CONCLUSION, flow=START, FEATURES=0x201]
+  [CONCLUSION, flow=START, FEATURES=0x241]       → STRONG, basis=4, id=1
     — "The function is O(n)" —
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=3600, flow=UNIT]
+  [CONFIDENCE, FEATURES=0x784, flow=UNIT]        → SELF_ASSESSED, value=900
 
 [CONTROL, REASONING_END, flow=END]
 ```
@@ -6750,7 +6750,7 @@ BBP-CoT's typed structure (HYPOTHESIS → EVIDENCE → INFERENCE_STEP → CONCLU
   [CONCLUSION, flow=START, FEATURES=0x231]              → STRONG, basis=3
     "The base case is buggy"
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=3500]
+  [CONFIDENCE, FEATURES=0x76B]                         → SELF_ASSESSED, value=875
 [REASONING_END]
 ```
 
@@ -6764,7 +6764,7 @@ The following heuristics can be applied mechanically to BBP-CoT streams (no sema
 
 2. **Redundant evidence.** Multiple EVIDENCE blocks within the same scope that share >80% of their non-REFERENCE, non-CONTROL tokens (approximate content overlap). Detection: Jaccard similarity on token payloads within EVIDENCE blocks.
 
-3. **Unsupported high confidence.** A CONFIDENCE token with value > 2500 (62.5%) attached to a CONCLUSION whose basis_count is 0 or whose supporting EVIDENCE blocks are flagged as redundant/circular by heuristics 1–2. Detection: threshold check with evidence quality filter.
+3. **Unsupported high confidence.** A CONFIDENCE token with value > 625 (62.5 % of the 0–1000 scale, §17.2.7) attached to a CONCLUSION whose basis_count is 0 or whose supporting EVIDENCE blocks are flagged as redundant/circular by heuristics 1–2. Detection: threshold check with evidence quality filter.
 
 4. **Conclusion without novel content.** A CONCLUSION whose content tokens are a strict subset of its supporting EVIDENCE tokens (the conclusion merely restates the evidence, contributing no inference step). Detection: token-set containment check.
 
@@ -6812,7 +6812,7 @@ Recommended perturbation rate: 20% of training examples in curriculum stages 3 a
 
 Periodically between training epochs (not per-batch), the same reasoning problem is presented to the Core Engine in multiple reformulations: paraphrased premises, different surface orderings, alternative framings that preserve logical content. A model reasoning genuinely should produce conclusions of equivalent semantic content across reformulations.
 
-Consistency is measured at the BBP token level, not the natural language level: equivalent conclusions should map to the same or aliased LEMMA IDs in the CONCLUSION block. Systematic inconsistency across reformulations is a signal that the model is pattern-matching surface structure rather than reasoning over content.
+Consistency is measured at the BBP token level, not the natural language level: equivalent conclusions should map to the same LEMMA identifiers in the CONCLUSION block (for Class A entries, the same or ALIAS-annotated IDs, §13.6.4). Systematic inconsistency across reformulations is a signal that the model is pattern-matching surface structure rather than reasoning over content.
 
 This mechanism is an **evaluation signal** between epochs, not a per-example loss term. It informs decisions about training continuation, curriculum progression, and go/no-go gates (§15.5.5).
 
@@ -6911,7 +6911,7 @@ Generating training data for BBP-CoT requires the Universal Teacher LLM to produ
 | GSM8K | Mathematical reasoning, COMPUTATION evidence, ALGEBRAIC_SIMPLIFICATION |
 | MATH | Proof steps, INDUCTION_BASE / INDUCTION_STEP |
 | HumanEval / MBPP | Code reasoning, BBP-AST inside EVIDENCE blocks |
-| Natural language inference (SNLI, MultiNLI) | HYPOTHESIS / CONCLUSION / CONTRADICTION |
+| Natural language inference (SNLI, MultiNLI) | HYPOTHESIS / CONCLUSION / RETRACTION (reason CONTRADICTED) |
 | Theorem proving (Lean, Coq exports) | Formal INFERENCE_STEP chains |
 
 #### 17.8.2 Structural Consistency Loss for BBP-CoT
@@ -6939,7 +6939,13 @@ Where:
 |------|-----------|
 | **Aditz laguntzailea** | Basque auxiliary verb; the morphological engine that encodes person, number, tense, and transitivity |
 | **Allocutive (Hitano)** | Basque verb form that marks the gender of the listener, even when they are not a participant |
-| **native verb feature field** | A UET that must immediately precede a UAT, forming a logical unit that extends the UAT's grammatical frame (Section 6.7) |
+| **Bound modifier token** | A UET (EVIDENTIAL, or TEMPORAL with an ASPECT_FINE concept_id) that must immediately precede a UAT, forming a logical unit that extends the UAT's grammatical frame (Section 6.7) |
+| **Han identifier** | The concept_id of a lexical meta-type or the verb_id of an Action Token: a Han code point (< 0x110000) or a synthetic two-character word ID (Section 5.6) |
+| **Synthetic word ID** | 0x110000 + Szudzik pairing of the ranks of two characters in the frozen rank table; emitted only for a lexicalised two-character word (Section 5.6.2, Appendix K) |
+| **Class C (enumerated)** | Ontological class whose concept_id indexes a table frozen in the specification or a named frozen standard (Sections 2.3, 5.5) |
+| **Registry** | A frozen, append-only Class C table keyed by meaning or operation (TEMPORAL, MODAL, mathematical registries; Section 5.5) |
+| **NUM_BLOCK** | Wrapper meta-type (0o17) for numeric values that need more than one token: large fractions and large integers (Section 10.2) |
+| **MATH_ERROR** | CONTROL token emitted by the BBP Runtime instead of a result when an executable expression cannot be evaluated (Section 10.3.2) |
 | **Deklinabidea** | The Basque declension system; the set of case suffixes applied to nouns |
 | **Ergative** | The grammatical case marking the agent of a transitive verb |
 | **Absolutive** | The grammatical case marking the patient of a transitive verb OR the subject of an intransitive verb |
@@ -6950,7 +6956,6 @@ Where:
 | **UET** | Universal Entity Token; the 64-bit token encoding a non-verbal element |
 | **Round-trip** | The process of encoding text to BBP and decoding back to text to verify fidelity |
 | **SYNC** | A reserved token pattern used for stream error recovery |
-| **EXTENDED** | Pair table index 14 in NOR-NORI-NORK, signaling that ABS/DAT should be read from UETs |
 | **LITERAL** | Flow control value (11) indicating raw byte data follows, with FEATURES = byte length |
 | **PLACEHOLDER** | Determiner value (0xA) for cataphoric pronouns awaiting forward resolution (Section 8.4) |
 | **Axiomatic Validator** | Deterministic rule engine between Teacher LLM and Compiler that verifies IR consistency (Section 13.2.1) |
@@ -7017,9 +7022,9 @@ Where:
 ```
 LEMMA (bits 63–32):
   Bit  63     : 1 (Action discriminator)
-  Bits 62–60  : Aktionsart         (3b)  STATE | ACTIVITY | ACHIEVEMENT |
+  Bits 62–60  : Aktionsart         (3b)  UNSPECIFIED | STATE | ACTIVITY | ACHIEVEMENT |
                                           ACCOMPLISHMENT | SEMELFACTIVE | CAUSATIVE_BASE
-  Bits 59–57  : Valency class      (3b)  INTRANS_UNACCUSATIVE | INTRANS_UNERGATIVE |
+  Bits 59–57  : Valency class      (3b)  UNSPECIFIED | INTRANS_UNACCUSATIVE | INTRANS_UNERGATIVE |
                                           TRANSITIVE | DITRANSITIVE | COPULATIVE | AMBITRANSITIVE
   Bits 56–32  : Verb ID            (25b) Han identifier (§5.6)
 
@@ -7062,7 +7067,7 @@ FEATURES (bits 31–0):
   Bits 11– 8  : Noun class         (4b)  NC_NONE | NC_1–NC_14 | NC_EXTENDED | NC_ANIMATE_AGREE
   Bits  7– 2  : Register/Honorific (6b)  bits 7–6: speech_level | bits 5–4: respect_direction |
                                           bits 3–2: domain (see §4.11)
-  Bits  1– 0  : Reserved           (2b)
+  Bits  1– 0  : Reserved           (2b)  vital_status for LIVING_ENTITY (§5.2.2)
 ```
 
 ## Appendix D: Reference Test Vectors and Bit Decomposition
@@ -7080,11 +7085,11 @@ Bits: [bit31]_[field1]_[field2]_..._[fieldN]
       └annotation
 ```
 
-Fields are separated by underscores and annotated with their decoded values. The MSB (bit 31) is always shown first as a single bit.
+Fields are separated by underscores and annotated with their decoded values. The MSB (bit 31) is shown first as a single bit, except in Entity FEATURES, whose bits 31–30 are shown together as the 2-bit flow field (§4.3).
 
 ### D.2 UAT Test Vectors
 
-**Vector UAT-1:** Section 3.6 — "Yo no le di los libros" (I didn't give him the books)
+**Vector UAT-1:** Spanish ditransitive with clitics, "Yo no le di los libros" (I didn't give him the books; person fields §3.7, tense §3.6)
 verb=給 'give' (U+7D66), NOR-NORI-NORK, NEG, PERF, ACTIVE, IND, PAST, S=NI(1), O=HURA(3), IO=HURA(3)
 
 ```
@@ -7215,28 +7220,15 @@ FEATURES:
 Wire: [LEMMA=0x0019588F][FEATURES=0x04440000]
 
 Bits (FEATURES): 00_00010_001_0001_0000_00_0000_000000_00
-                 ││ │     │   │    │    │  │     │      └reserved
-                 ││ │     │   │    │    │  │     └register=0
-                 ││ │     │   │    │    │  └noun_class=0
-                 ││ │     │   │    │    └animacy=0
-                 ││ │     │   │    └classifier=0
-                 ││ │     │   └determiner=DEF
-                 ││ │     └number=SINGULAR
-                 ││ └case=ERG
-                 │└(reserved in Entity FEATURES, must be 0)
-                 └flow=UNIT
-```
-
-**Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
-
-```
-LEMMA:
-  bits 30–25 = 000000        meta_type=DICT_WORD(0)
-  bits 24–23 = 10            natural_gender=FEMININE (§2.3)
-  bits 22–0  = 0x725B        concept_id = code point of 牛 (< 0x110000, §5.6.1)
-
-  (0b10 << 23) | 0x725B = 0x0100725B
-  LEMMA      = 0x0100725B
+                 │  │     │   │    │    │  │     │      └reserved
+                 │  │     │   │    │    │  │     └register=0
+                 │  │     │   │    │    │  └noun_class=0
+                 │  │     │   │    │    └animacy=0
+                 │  │     │   │    └classifier=0
+                 │  │     │   └determiner=DEF
+                 │  │     └number=SINGULAR
+                 │  └case=ERG
+                 └flow=UNIT (bits 31–30 = 00)
 ```
 
 **Vector UET-2:** SYNC token
@@ -7259,9 +7251,34 @@ FEATURES:
 Wire: [LEMMA=0x6DFFFFFF][FEATURES=0xFFFFFFFF]
 
 This pattern is structurally impossible for any valid operational token:
-LITERAL flow (0b11) on a CONTROL token is not a legal operational encoding,
-and all grammar fields simultaneously at reserved/maximum values is excluded
-by the grammar field constraints of §4.
+a CONTROL token with flow=LITERAL is legal only for the metadata blocks that
+define one (STATE_CHECKPOINT, KEYFRAME, NCBI_TAXONOMY_VERSION, §11), whose
+FEATURES carry a byte length, never all ones; and all grammar fields
+simultaneously at reserved/maximum values is excluded by the grammar field
+constraints of §4.
+```
+
+**Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
+
+```
+LEMMA:
+  bits 30–25 = 000000        meta_type=DICT_WORD(0)
+  bits 24–23 = 10            natural_gender=FEMININE (§2.3)
+  bits 22–0  = 0x725B        concept_id = code point of 牛 (< 0x110000, §5.6.1)
+
+  (0b10 << 23) | 0x725B = 0x0100725B
+  LEMMA      = 0x0100725B
+
+FEATURES: flow=UNIT, case=ABS, number=SINGULAR, determiner=DEF, animacy=ANIMATE
+  (0 << 30)  = 0x00000000   flow=UNIT
+  | (1 << 25)= 0x02000000   case=ABS
+  | (1 << 22)= 0x00400000   number=SINGULAR
+  | (1 << 18)= 0x00040000   determiner=DEF
+  | (1 << 12)= 0x00001000   animacy=ANIMATE
+  ──────────────────────────
+  FEATURES   = 0x02441000
+
+Wire: [LEMMA=0x0100725B][FEATURES=0x02441000]
 ```
 
 ### D.4 Bound Evidential Token Test Vector
@@ -7293,9 +7310,14 @@ Token 0: EVIDENTIAL Entity Token
 
 Token 1: Action Token "gel" (come), NOR, PAST, PERF, ACTIVE, IND, S=HURA(3)
   verb_id = 0x4F86 (來 'come', §5.6)
-  LEMMA = (1<<31) | (ACTIVITY<<28) | (INTRANS_UNACCUSATIVE<<25) | verb_id
   FEATURES = (0b000<<28)|(0b01<<15)|(0b011<<12)|(0x7<<2)|...  [system=NOR (bits 30–28), tense=PAST (bits 16–15), subj=HURA (bits 14–12), evidential=0x7 matching Token 0 (§6.7.2, V-EV-MATCH)]
-  → [verb-specific; depends on gel's dictionary ID and full TAM]
+  Aktionsart = ACHIEVEMENT (011): 'come' is telic and punctual here (the
+  Frontier Translator sets it per use, §2.3); valency = INTRANS_UNACCUSATIVE (001).
+  LEMMA    = (1<<31) | (3<<28) | (1<<25) | 0x4F86        = 0xB2004F86
+  FEATURES = (0<<28) NOR | (0<<27) AFF | (0<<24) PERF | (0<<22) ACTIVE
+           | (0<<17) IND | (1<<15) PAST | (3<<12) S=HURA | (0x7<<2) ev
+                                                          = 0x0000B01C
+  Wire: [LEMMA=0xB2004F86][FEATURES=0x0000B01C]
 ```
 
 ### D.5 Long-Range REFERENCE Test Vector
@@ -7541,7 +7563,7 @@ Token 1:  [NAME_WORK, LITERAL, "fizzbuzz", 8 bytes]
           [raw: 66 69 7A 7A 62 75 7A 7A]
 Token 2:  [NAME_WORK, flow=END, ABS, SINGULAR, NONE]
 Token 3:  [NAME_WORK, LITERAL, "n", 1 byte]
-          [raw: 6E 00 00 00]
+          [raw: 6E 00 00 00 00 00 00 00]   (1 byte + 7 padding, §4.4)
 Token 4:  [NAME_WORK, flow=END, ABS, SINGULAR, NONE]
 
 Token 5:  [CONTROL, MATCH, flow=START]
@@ -7573,7 +7595,7 @@ Token 24:       [NUM_NATURAL, FEATURES=0]
 Token 25:     [MATH_EXPRESSION, flow=END]
 Token 26:     [CONTROL, RETURN, flow=UNIT]
 Token 27:     [NAME_WORK, LITERAL, "Fizz", 4 bytes]
-              [raw: 46 69 7A 7A]
+              [raw: 46 69 7A 7A 00 00 00 00]   (4 bytes + 4 padding, §4.4)
 Token 28:     [NAME_WORK, flow=END, ABS]
 Token 29:   [CONTROL, MATCH_ARM, flow=END]
 
@@ -7622,13 +7644,13 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [REFERENCE, FEATURES=<HYPOTHESIS token index>, flow=UNIT]
 
   [INFERENCE_STEP, FEATURES=0x001, flow=UNIT]        → DEDUCTIVE: MODUS_TOLLENS
-  [CONCLUSION, flow=START, FEATURES=0x311]           → STRONG, basis=1, id=1
+  [CONCLUSION, flow=START, FEATURES=0x211]           → STRONG, basis=1, id=1
     [NUM_NATURAL, FEATURES=42]
     [ADJECTIVE, "prime", ABS, SINGULAR, DEF]
     [UAT: "be", NOR, PRES, IMPERF, NEG, IND, S:HURA]
       → "42 is not prime"
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=4000, flow=UNIT]             → very high confidence
+  [CONFIDENCE, FEATURES=0x7E8, flow=UNIT]            → SELF_ASSESSED, value=1000 (very high)
 
 [CONTROL, REASONING_END, flow=END]
 ```
@@ -7675,7 +7697,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
 
-  [EVIDENCE, flow=START, FEATURES=0x014]             → PREMISE, weight=0, id=4
+  [EVIDENCE, flow=START, FEATURES=0x104]             → PREMISE, weight=0, id=4
     — BBP-NL: "Natural numbers bounded below by 0 and decremented by 1
        must eventually reach 0" —
     [DICT_WORD, "number", ABS, PLURAL, DEF]
@@ -7691,7 +7713,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     [UAT: "terminate", NOR, FUT, PERF, AFF, IND, S:HURA]
       → "[The loop] will terminate"
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=4050, flow=UNIT]             → near-certain (mathematical proof)
+  [CONFIDENCE, FEATURES=0xFF5, flow=UNIT]            → FORMALLY_VERIFIED, value=1013 (near-certain: proof)
 
 [CONTROL, REASONING_END, flow=END]
 ```
@@ -7777,7 +7799,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
   [CONCLUSION, flow=END]
-  [CONFIDENCE, FEATURES=3500, flow=UNIT]
+  [CONFIDENCE, FEATURES=0x76B, flow=UNIT]            → SELF_ASSESSED, value=875
 
 [CONTROL, REASONING_END, flow=END]
 ```
@@ -7800,12 +7822,12 @@ This example demonstrates the distinctive power of BBP-CoT: the reasoning trace 
 | 41 programming constructs (no more without a spec revision) | Covers universal patterns; language-specific constructs via MODIFIER annotations | Very exotic constructs need composition |
 | **r16: Extended voice and clusivity as bound modifier tokens** | **Zero format change; zero cost for languages that don't need them; backward compatible** | **One extra token per verb for languages that use extended voice or clusivity** |
 | **r16: Forbidden aspect combinations (C5)** | **Eliminates semantically incoherent Teacher outputs at validation time** | **Loses some theoretical expressiveness for edge cases** |
-| **r16: Domain-specific profiles** | **Same 32-bit format, same axioms; only vocabulary assignments change** | **Multiple vocabularies to maintain per domain** |
+| **r16: Domain-specific profiles** *(historical; superseded — profiles are no longer protocol variants, §2.8, and the format is BBP-64)* | **Same 32-bit format, same axioms; only vocabulary assignments change** | **Multiple vocabularies to maintain per domain** |
 | **r16: CONFIDENCE dual encoding (calibration + value)** | **Makes confidence values honest; systems can filter by calibration status** | **Loses 2 bits of precision (1024 levels vs 4096; still more than sufficient)** |
 | **r16: Protocol version in DOC_START** | **Forward compatibility from v1.0; no extra tokens** | **Limited to major 0-15, minor 0-63** |
 | **r16: Checkpoint continuation for depth > 15** | **Simple parser logic (concatenate segments); supports depth up to 255** | **Two checkpoints needed for deep nesting** |
 | **r16: Compact long-range REFERENCE (23-bit)** | **Single token, 8M range; covers virtually all documents** | **Loses inline declension (inherited from referent)** |
-| **r16: Expanded programming constructs (38 total)** | **Reduces AST_OPAQUE for functional/modern languages significantly** | **Expands range into 0x080+; more constructs to implement** |
+| **r16: Expanded programming constructs (38 total at r16; 41 since r42, §16.2)** | **Reduces AST_OPAQUE for functional/modern languages significantly** | **Expands range into 0x080+; more constructs to implement** |
 | **r16: START/END MUST match (promoted from SHOULD)** | **Eliminates structural ambiguity; deterministic parsing guaranteed** | **Breaking for implementations that relied on SHOULD** |
 | **r16: Transport-layer integrity delegation** | **No format change; standard practice for binary protocols** | **Does not protect against encoder/decoder software bugs** |
 
@@ -7832,7 +7854,7 @@ Before declaring v1.0-final, the following benchmarks MUST be generated and publ
 | Type discriminator | 31 | `(lemma >> 31) & 0x1` | All 0 values MUST yield Entity; all 1 values MUST yield Action |
 | Aktionsart | 30–28 | `(lemma >> 28) & 0x7` | All 7 defined values + reserved (0x7) correctly round-tripped |
 | Valency class | 27–25 | `(lemma >> 25) & 0x7` | All 7 defined values + reserved (0x7) correctly round-tripped |
-| Verb ID | 24–0 | `lemma & 0x01FFFFFF` | Boundary values: 0x0, 0x1, 0x00FFFFFF, 0x01FFFFFF |
+| Verb ID | 24–0 | `lemma & 0x01FFFFFF` | Extraction at 0x0, 0x00FFFFFF, 0x01FFFFFF; validation (§5.6): 0x0 invalid, 0x3400 valid (first Han code point), 0x10FFFF invalid (not Han), 0x110000 valid (ranks 0, 0), 0x1D01758 valid (largest 25-bit synthetic, ranks 5,412, 5,412), 0x1D01759 and 0x01FFFFFF invalid (rank beyond the table) |
 
 #### H.1.2 Required extraction tests — Entity Token
 
@@ -7846,7 +7868,7 @@ Before declaring v1.0-final, the following benchmarks MUST be generated and publ
 | Animacy | 13–12 | `(features >> 12) & 0x3` | INANIMATE(0)–DIVINE(3) |
 | Noun class | 11–8 | `(features >> 8) & 0xF` | NC_NONE(0)–NC_ANIMATE_AGREE(0xF) |
 | Register/Honorific | 7–2 | `(features >> 2) & 0x3F` | speech_level(bits 7–6), respect_direction(bits 5–4), domain(bits 3–2); all 64 combinations |
-| Reserved | 1–0 | `features & 0x3` | MUST be 0x0; non-zero MUST trigger MINOR warning |
+| Reserved / vital_status | 1–0 | `features & 0x3` | vital_status for LIVING_ENTITY (§5.2.2); for every other meta-type MUST be 0x0, non-zero MUST trigger MINOR warning |
 
 #### H.1.3 Migration regression tests (r20 → r21)
 
@@ -7859,6 +7881,8 @@ The following vector pairs MUST be included to verify that the r20→r21 migrati
 | Action, verb_id=1 | `00000001_80000000` (old FEATURES disc=1) | `80000001_00000000` | Discriminator moves from FEATURES[31] to LEMMA[31] |
 | Entity, concept_id > 0x1FFFFFF | — | MIGRATION_CONFLICT error | concept_id exceeds 25-bit r21 space |
 
+**Scope after r42.** The rows above test the bit relocation of the r20→r21 migration and are checked on raw bits. Lexical concept_ids and verb_ids are not migrated: r42 Han identifiers (§5.6) have no r20 counterpart, so a migration tool MUST report MIGRATION_CONFLICT for any lexical meta-type or Action Token rather than emit a value, and the outputs of the identity and verb_id=1 rows are not valid r42 lexical identifiers. Only Class A and Class B tokens are carried over.
+
 **Blocking:** This benchmark MUST pass at 100% for all non-reserved field combinations before v1.0-final is declared. Reserved field handling (graceful rejection vs. pass-through) is SHOULD, not MUST.
 
 ### H.2 SIMD Decoding Throughput
@@ -7867,16 +7891,16 @@ The following vector pairs MUST be included to verify that the r20→r21 migrati
 
 | Metric | Threshold | Action if exceeded |
 |--------|-----------|-------------------|
-| Throughput degradation at 10% EXT density vs. 0% | < 20% | If exceeded, document SIMD-friendly EXT handling strategies |
-| Branch misprediction rate increase at 10% EXT | < 5% absolute | If exceeded, investigate branchless EXT detection |
+| Throughput degradation at 10% variable-length block density (LITERAL and NUM_BLOCK BIG payloads) vs. 0% | < 20% | If exceeded, document SIMD-friendly block handling strategies |
+| Branch misprediction rate increase at 10% variable-length block density | < 5% absolute | If exceeded, investigate branchless block detection |
 
 **Profiled benchmarks (mandatory):** The SIMD benchmark MUST be run on three data profiles to capture domain-dependent variation:
 
-| Profile | Description | Expected EXT density | Source |
+| Profile | Description | Variable-length block density | Source |
 |---------|-------------|---------------------|--------|
-| General prose | Wikipedia articles, mixed topics | 5–10% | CTS general corpus |
-| Dialogue | Conversational text, chat logs, subtitles | 3–8% | CTS dialogue corpus |
-| Technical/entities | Scientific papers, legal documents, medical records | 10–20% | CTS domain corpus |
+| General prose | Wikipedia articles, mixed topics | to be measured | CTS general corpus |
+| Dialogue | Conversational text, chat logs, subtitles | to be measured | CTS dialogue corpus |
+| Technical/entities | Scientific papers, legal documents, medical records | to be measured | CTS domain corpus |
 
 **Additional reporting requirements:**
 
@@ -7961,7 +7985,7 @@ The following companion documents are scoped for future development. They do NOT
 | Collision resolution | Deterministic strategy when two agents assign the same local_alias to different entities (priority by scope, timestamp, or trust tier) |
 | TTL and eviction | Rules for expiring entity table entries in long-lived or infinite streams |
 | Merge protocol | Deterministic merge of entity tables from different agents (CRDT-simple or authority-based) |
-| ONTOLOGY_VERSION interaction | Behavior when a KEYFRAME references entities from a different ontology version: compatible major → apply migration mappings; incompatible major → reject or mark as opaque (per Axiom H2 / ONTOLOGY-2, §13.2.1: a MAJOR version mismatch is a CRITICAL error; the receiving agent MUST reject the KEYFRAME entity table and MAY fall back to in-stream REFERENCE resolution) |
+| ONTOLOGY_VERSION interaction | Behavior when a KEYFRAME references Class A entities from a different ontology version (lexical and Class C identifiers are version-independent, §11.3): compatible major → apply migration mappings; incompatible major → reject or mark as opaque (per Axiom H2 / ONTOLOGY-2, §13.2.1: a MAJOR version mismatch is a CRITICAL error; the receiving agent MUST reject the Class A entries of the KEYFRAME entity table and MAY fall back to in-stream REFERENCE resolution) |
 | Backward compatibility | Agents that do not implement the Entity Table Protocol MUST still be able to decode KEYFRAME tokens (they simply ignore the entity table and rely on in-stream REFERENCE resolution) |
 
 **Blocking:** This document blocks the "multi-agent interoperability" claim (Hito C in the implementation roadmap). It does NOT block v1.0-final.
@@ -8038,6 +8062,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-12 | Ontology, modifier and number sections tidied | §2.3, §5.2.3, §5.3.3, §5.3.6, §5.3.7, §5.5.8, §6.6, §6.7, §6.8.3, §10.1, §10.2, §10.4.1, §10.4.2 | FIX (full r42 re-read): the §10.1 LEMMA layout listed the value-less NUM_COMPLEX and omitted NUM_ORDINAL/NUM_CARDINAL (now listed, with their FEATURES rows; wrapper LEMMA bits are stated); the fraction canonical form put the sign in an unsigned numerator (now LEMMA bit 24 inline, signed numerator in NUM_BLOCK); executable leaves include NUM_BLOCK blocks and executable constants; Class C "assigned" is defined for §5.6; MATH_VARIABLE gets an invalid-value rule and the reason it is Class B; index entries cover Class C; the NL→BBP hierarchy summary and index versioning no longer name a vocabulary database; natural_gender lists all four gendered types; a leftover `FEATURES=42`, a FACTIVE/LEXICAL mislabel, a typo and an ambiguous adjacency sentence are corrected. |
 | C-13 | Stream, mapping and AI-strategy chapters aligned with S-1 | §11.3, §12.0.2.4, §13.1, §13.6.1, §13.6.2, §13.6.3, §13.6.5, §13.6.6 | FIX (full r42 re-read): the migration-table example merged two lexical words (now a Class A merge); English phrasal verbs mapped to English dictionary lemmas (now to Han identifiers, illustrative, with an advisory inventory); the LLM enricher selected "broad synsets" (now Han identifiers, Aktionsart and valency per use); §13.6 still assigned verb_ids, ordered IDs by UD frequency of verbal and abstract entries, cited VerbNet/FrameNet and defined the bias audit over lexical primitives — it now concerns Class A referents only; the incident log and Compiler entry creation are scoped to Class A values; the cross-reference table drops WordNet offsets and UD ranks; the lexicalization-index JSON uses Han lemmas (嬰, 雌) with the uppercase names marked as glosses; the Renderer hierarchy resolves a Han identifier or a Class A entry instead of a synset-level dictionary entry. |
 | C-14 | BBP-IR, roadmap and BBP-AST chapters tidied | §13.6.6, §14.2, §14.3, §15.2, §15.3.0, §15.3.5, §15.4.1, §15.4.4, §15.5.1, §15.6, §15.9, §16.1, §16.5, §16.7.2, §16.7.3, §16.11 | FIX (full r42 re-read): LITERAL and "out-of-dictionary" metrics become the unknown-primitive rate (LITERAL blocks that are not rigid designators, §13.6.3); the removed BBP-32 pair table and EXTENDED mode are dropped from the Compiler mapping, a CTS item and two scorecard rows; the §14.3 MATH_EXPRESSION `"value": "condition"` (no wire encoding) is removed; the synthesis pipeline draws validity from its own per-use table instead of dictionary constraints; English bootstrap reason (1), world knowledge, Renderer lexicons and the Arabic row no longer cite the lexical dictionary; the Teacher prompt checklist gains the §5.6 encoder rules; the CTS table numbering (rows 9–11) and minimum fixture count (11 features, 168) are corrected and its number row covers NUM_BLOCK; §16.5 maps Python `/` to div_true and `//` to div_floor; `sqrt` in §16.7.2 is a MATH_FUNCTION; the §16.7.3 lambdas use LAMBDA (0x07D) instead of anonymous FUNC_DEF; §15.5.1 notes that NUM_* value tokens use a value embedding path. |
+| C-15 | BBP-CoT and appendices: vectors and leftovers | §17.1, §17.4, §17.6, §17.7, §17.8, App A, C.1, C.2, D.1–D.4, E.2, F, G, H.1.1–H.1.3, H.2, I.1, K | FIX (full r42 re-read): the BBP-CoT payloads disagreed with their comments and with §17.2 — six meta-cognitive values corrected (INFERENCE_STEP rule, CONCLUSION strength and basis count, QUERY type, EVIDENCE type and ids) and every CONFIDENCE value, still on the pre-r16 0–4000 scale, rewritten as (calibration<<10)|value with the 0–4000 figures scaled to 0–1000, including the heuristic threshold (625); CoT no longer promises "guaranteed-correct" results (S-3); vector EV-1 Token 1, left incomplete, is computed (ACHIEVEMENT, INTRANS_UNACCUSATIVE, 來: LEMMA 0xB2004F86, FEATURES 0x0000B01C); UET-3 gains its FEATURES word (0x02441000) and follows UET-2; the D.1 note and the UET-1 diagram show Entity FEATURES bits 31–30 as flow; E.2 LITERAL payloads are padded to 8 bytes; H.1.1 lists r42 verb_id validity boundaries, H.1.3 states that lexical identifiers are not migrated, H.2 measures variable-length block density instead of the undefined "EXT" token, I.1 scopes migration to Class A; C.1 lists UNSPECIFIED, C.2 and H.1.2 the vital_status bits; the glossary gains the r42 terms and loses the removed EXTENDED pair-table entry; App G historical rows are annotated; App K describes the 15 zero-frequency entries correctly (rare characters, not radicals or units). |
 
 ### Changelog (r40 → r41)
 
@@ -8471,7 +8496,7 @@ The frozen rank table used by synthetic lexical IDs (§5.6) is the file `tables/
 | 5,413 (whole table) | 99.5 % | 99.9 % | 99.9 % | 96.4 % |
 
 - Ranking on one half of the corpus and measuring on the other gives the same coverage to four decimals; the two halves' 2,697-prefixes differ by 42 characters (21 swaps at the boundary).
-- 0.5 % of Han character tokens fall outside T1; 15 T1 entries (radicals and unit characters) never occur and sit at the end of the order.
+- 0.5 % of Han character tokens fall outside T1; 15 rare T1 entries never occur and sit at the end of the order (ties broken by code point).
 - The Cantonese wiki is used only to evaluate a future supplement: Cantonese markers (嘅, 咗, 喺, 佢 …) are not in T1.
 
 **Licences and notices.** Membership derives from the Unicode Character Database (Unihan), used under the Unicode License v3; the copyright and permission notice of that licence applies. The order is a statistic computed by the specification authors over Wikipedia text (CC BY-SA); frequency counts are not an adaptation of that text, and no Wikipedia text is redistributed. CC-CEDICT was used only to measure coverage and is not redistributed. The authors' selection and order are dedicated to the public domain (CC0) in addition to the licence of this specification.
