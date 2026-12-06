@@ -2,8 +2,8 @@
 
 ## Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
 
-**Version:** 1.0-draft-r41  
-**Date:** 2026-03-12  
+**Version:** 1.0-draft-r42  
+**Date:** 2026-12-06  
 **Author:** Arkaitz Múgica <me@arkaitz.dev>  
 **Status:** Working Draft
 
@@ -7732,6 +7732,13 @@ The following companion documents are scoped for future development. They do NOT
 ---
 
 ## Appendix J: Changelog History
+
+### Changelog (r41 → r42)
+
+Normative revision. Replaces English canonical lemma labels with a Han lexical core (Unicode code points of Han ideographs plus synthetic two-character word IDs over a frozen rank table), introduces an operation-keyed registry for mathematical tokens, adds ontological Class C (enumerated, spec-frozen table), wraps compound numeric values, and resolves internal inconsistencies found during the review. Rows are typed: C-n consistency fix (no semantic change), N-n normative change, S-n semantics shift (the previous normative meaning is replaced; each S row states what changed and why).
+
+| ID | Change | Section | Description |
+|----|--------|---------|-------------|
 
 ### Changelog (r40 → r41)
 
