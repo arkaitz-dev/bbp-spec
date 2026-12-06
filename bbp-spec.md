@@ -1510,23 +1510,23 @@ The index grows automatically during Frontier Translator training: patterns that
 1. A MATH_OPERATOR inside a non-MATH_EXPRESSION block SHOULD trigger a warning.
 2. A MATH_EXPRESSION block inside a BBP-AST type annotation position SHOULD be replaced with TYPE_EXPR (see Axiom E13).
 3. A SCI_TAXONOMY UET SHOULD use literal blocks (LITERAL + END).
-3. A SCI_CHEMISTRY UET (0o42) MAY encode atomic number in FEATURES (1-118).
-4. A REFERENCE UET (0o61) MUST have a FEATURES value that is a valid **logical token index** in the current stream (range 0-4095). Forward references are handled via PLACEHOLDER (Section 8.4), not REFERENCE.
-5. A LANG_* UET with flow=LITERAL opens a code literal block; raw bytes follow until END.
-6. Empty blocks (START immediately followed by END with no intervening content) are **invalid**. Parsers SHOULD discard them with a warning.
-7. A LITERAL token whose byte_length is 0 is **invalid**. Use UNIT for contentless tokens.
-8. An EVIDENTIAL UET (0o65) MUST immediately precede a UAT. An EVIDENTIAL not followed by a UAT is invalid.
-9. A TEMPORAL UET (0o63) with function=ASPECT_FINE MUST immediately precede a UAT (or an EVIDENTIAL+UAT pair). See Section 6.7.
-10. A HYPOTHESIS UET (0o70) SHOULD use flow=START/END to delimit the hypothesized proposition. A HYPOTHESIS with flow=UNIT is valid for single-token hypotheses.
-11. A CONCLUSION UET (0o71) SHOULD be preceded by at least one EVIDENCE (0o73) block or INFERENCE_STEP (0o75) in the same reasoning scope. Absence triggers a MINOR warning (not an error — conclusions from implicit reasoning are valid but flagged).
-12. A RETRACTION UET (0o72) MUST be followed by a REFERENCE UET (0o61) whose FEATURES points to the retracted HYPOTHESIS or CONCLUSION. A RETRACTION not followed by a REFERENCE is invalid.
-13. An EVIDENCE UET (0o73) SHOULD use flow=START/END to delimit the evidential content. The content MAY include any valid BBP tokens: natural language propositions, code blocks (BBP-AST), mathematical expressions, or references to prior blocks.
-14. A QUERY UET (0o74) SHOULD use flow=START/END to delimit the question content. The content SHOULD include at least one PRONOUN with determiner=INTERROGATIVE or a DICT_WORD identifying the unknown.
-15. An INFERENCE_STEP UET (0o75) MUST immediately precede or be contained within a CONCLUSION block. An INFERENCE_STEP outside any reasoning context triggers a MINOR warning.
-16. A CONFIDENCE UET (0o76) modifies the immediately preceding or enclosing block. It does not open/close blocks of its own (flow SHOULD be UNIT).
-17. A PRESUPPOSITION UET (0o67) MUST use flow=START/END to delimit the presupposed proposition. A PRESUPPOSITION with flow=UNIT is invalid — a presupposition with no propositional content is structurally meaningless. The first child token of a PRESUPPOSITION block MUST NOT be a UAT; the block encodes a proposition, not a bare predicate.
-18. A PRESUPPOSITION block SHOULD precede the proposition that triggers it (the assertion that carries the presupposition). A PRESUPPOSITION appearing after its trigger proposition is valid but triggers a MINOR warning.
-19. A PRESUPPOSITION with `projection=PROJECTS` MUST NOT be nested inside a CONDITIONAL block that explicitly models a presupposition-cancelling context (e.g., "I don't know whether she stopped working" — the factive presupposition is suspended). Use `projection=HOLES` in such contexts.
+4. A SCI_CHEMISTRY UET (0o42) MAY encode atomic number in FEATURES (1-118).
+5. A REFERENCE UET (0o61) MUST have a FEATURES value that is a valid **logical token index** in the current stream (range 0-4095). Forward references are handled via PLACEHOLDER (Section 8.4), not REFERENCE.
+6. A LANG_* UET with flow=LITERAL opens a code literal block; raw bytes follow until END.
+7. Empty blocks (START immediately followed by END with no intervening content) are **invalid**. Parsers SHOULD discard them with a warning.
+8. A LITERAL token whose byte_length is 0 is **invalid**. Use UNIT for contentless tokens.
+9. An EVIDENTIAL UET (0o65) MUST immediately precede a UAT. An EVIDENTIAL not followed by a UAT is invalid.
+10. A TEMPORAL UET (0o63) with function=ASPECT_FINE MUST immediately precede a UAT (or an EVIDENTIAL+UAT pair). See Section 6.7.
+11. A HYPOTHESIS UET (0o70) SHOULD use flow=START/END to delimit the hypothesized proposition. A HYPOTHESIS with flow=UNIT is valid for single-token hypotheses.
+12. A CONCLUSION UET (0o71) SHOULD be preceded by at least one EVIDENCE (0o73) block or INFERENCE_STEP (0o75) in the same reasoning scope. Absence triggers a MINOR warning (not an error — conclusions from implicit reasoning are valid but flagged).
+13. A RETRACTION UET (0o72) MUST be followed by a REFERENCE UET (0o61) whose FEATURES points to the retracted HYPOTHESIS or CONCLUSION. A RETRACTION not followed by a REFERENCE is invalid.
+14. An EVIDENCE UET (0o73) SHOULD use flow=START/END to delimit the evidential content. The content MAY include any valid BBP tokens: natural language propositions, code blocks (BBP-AST), mathematical expressions, or references to prior blocks.
+15. A QUERY UET (0o74) SHOULD use flow=START/END to delimit the question content. The content SHOULD include at least one PRONOUN with determiner=INTERROGATIVE or a DICT_WORD identifying the unknown.
+16. An INFERENCE_STEP UET (0o75) MUST immediately precede or be contained within a CONCLUSION block. An INFERENCE_STEP outside any reasoning context triggers a MINOR warning.
+17. A CONFIDENCE UET (0o76) modifies the immediately preceding or enclosing block. It does not open/close blocks of its own (flow SHOULD be UNIT).
+18. A PRESUPPOSITION UET (0o67) MUST use flow=START/END to delimit the presupposed proposition. A PRESUPPOSITION with flow=UNIT is invalid — a presupposition with no propositional content is structurally meaningless. The first child token of a PRESUPPOSITION block MUST NOT be a UAT; the block encodes a proposition, not a bare predicate.
+19. A PRESUPPOSITION block SHOULD precede the proposition that triggers it (the assertion that carries the presupposition). A PRESUPPOSITION appearing after its trigger proposition is valid but triggers a MINOR warning.
+20. A PRESUPPOSITION with `projection=PROJECTS` MUST NOT be nested inside a CONDITIONAL block that explicitly models a presupposition-cancelling context (e.g., "I don't know whether she stopped working" — the factive presupposition is suspended). Use `projection=HOLES` in such contexts.
 
 ---
 
@@ -2445,8 +2445,7 @@ The CONTROL meta-type (0o66) uses its FEATURES payload field as a function selec
 | 0x053 | **ONTOLOGY_VERSION** | Vocabulary ontology version declaration (Section 11.3) |
 | 0x054 | **NCBI_TAXONOMY_VERSION** | NCBI Taxonomy version declaration — MUST appear in DOC_START of any stream containing LIVING_ENTITY tokens (§11.3). LITERAL block, 3-byte payload: year (uint16 big-endian) + month (uint8). See V-NCBI-VERSION-1. |
 | 0x055–0x05F | **Reserved** | Future checkpoint/profile extensions |
-| 0x060–0x08F | **Programming** | 96=func_def, 97=func_call, 98=return, ... 124=AST_OPAQUE, 125=LAMBDA, 126=DECORATOR, ... 136=INDEX_ACCESS **(see Section 16.2 for full registry of 38 constructs)** |
-| 0x080–0x08F | **Reserved** | Future use |
+| 0x060–0x08F | **Programming** | 96=func_def, 97=func_call, 98=return, ... 124=AST_OPAQUE, 125=LAMBDA, 126=DECORATOR, ... 136=INDEX_ACCESS **(see Section 16.2 for the full registry: 41 constructs, 137–143 reserved)** |
 | 0x090 | **SPEECH_ACT** | Illocutionary force frame: performative, promise, declaration, request, etc. (see §11.5.2 and §11.6) |
 | 0x091–0xFFE | **Reserved** | Future use |
 | 0xFFF | **SYNC** | Synchronization marker (Section 11.2). Wire pattern: `[0x6DFFFFFF][0xFFFFFFFF]` |
@@ -3881,6 +3880,10 @@ I11 (PRESUP-SPEECH-ACT-INTERACTION): A PRESUPPOSITION block MAY appear
     "the vase is broken"). Validators MUST accept this nesting without error.
     SEVERITY: informative
 ```
+
+##### Axiom Group J — Math Execution Consistency
+
+Defined in §10.3.3 (J1–J7), next to the EXECUTABLE flag and MATH_ERROR token it constrains.
 
 ##### Axiom Group K — LITERAL Block Alignment Consistency
 
@@ -5385,7 +5388,7 @@ These are optional (zero cost if absent), language-specific (a Rust encoder emit
 
 ### 16.2 CONTROL Payload Registry — Programming Constructs
 
-All programming constructs are encoded as CONTROL UETs (meta-type 0o66) with FEATURES values in the range 0x060–0x07F. This provides 32 slots, of which 24 are defined in v1.0-r7.
+All programming constructs are encoded as CONTROL UETs (meta-type 0o66) with FEATURES values in the range 0x060–0x08F. This provides 48 slots, of which 41 are defined (96–136) and 7 are reserved (137–143).
 
 Constructs that delimit a scope or body use flow=START/END. Constructs that are atomic use flow=UNIT.
 
@@ -5434,7 +5437,7 @@ Constructs that delimit a scope or body use flow=START/END. Constructs that are 
 | 136 | 0x088 | INDEX_ACCESS | START/END | Array / map indexing (subscript operator) |
 | 137–143 | 0x089–0x08F | *Reserved* | — | Future programming constructs |
 
-**Design note — universality of constructs:** These 38 constructs cover the structural primitives shared across imperative, functional, and object-oriented paradigms. The expansion from r15 (24 constructs) to r16 (38 constructs) significantly reduces AST_OPAQUE usage for functional languages (Haskell, Rust, Scala) and decorator-heavy languages (Python, TypeScript, Java). See §16.8 for AST_OPAQUE density thresholds and Appendix H.6 for mandatory benchmarks.
+**Design note — universality of constructs:** These 41 constructs cover the structural primitives shared across imperative, functional, and object-oriented paradigms. The expansion from r15 (24 constructs) to r16 (38 constructs) significantly reduces AST_OPAQUE usage for functional languages (Haskell, Rust, Scala) and decorator-heavy languages (Python, TypeScript, Java). See §16.8 for AST_OPAQUE density thresholds and Appendix H.6 for mandatory benchmarks.
 
 Language-specific constructs that do not map cleanly to these universals (e.g., Rust's borrow annotations beyond lifetimes, Haskell's do-notation, Python's with-statement as distinct from TRY_CATCH) are encoded as:
 
@@ -5672,7 +5675,7 @@ fn factorial(n: u64) -> u64 {
 
 ### 16.7 Paradigm Coverage
 
-BBP-AST is designed to cover three major programming paradigms through composition of the 24 defined constructs.
+BBP-AST is designed to cover three major programming paradigms through composition of the 41 defined constructs.
 
 #### 16.7.1 Imperative / Procedural
 
@@ -5768,7 +5771,7 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
 
 ### 16.8 Opaque Nodes for Non-Universal Constructs
 
-BBP-AST's 24 universal programming constructs (Section 16.2) cover structural primitives shared across paradigms. However, some language-specific features resist decomposition into universal constructs without significant semantic loss. Examples include Rust lifetime annotations, Haskell type classes, Lisp macros, advanced Python decorators with arguments, and C++ template metaprogramming.
+BBP-AST's 41 universal programming constructs (Section 16.2) cover structural primitives shared across paradigms. However, some language-specific features resist decomposition into universal constructs without significant semantic loss. Examples include Rust lifetime annotations, Haskell type classes, Lisp macros, advanced Python decorators with arguments, and C++ template metaprogramming.
 
 For these cases, BBP-AST provides the **AST_OPAQUE** mechanism: a typed container that preserves AST navigability while encapsulating language-specific content that the protocol does not interpret.
 
@@ -5778,7 +5781,7 @@ For these cases, BBP-AST provides the **AST_OPAQUE** mechanism: a typed containe
 |---------|------|-------------|
 | 0x07C | AST_OPAQUE | Opaque node wrapper for non-universal constructs |
 
-*This consumes one of the four reserved slots (0x07C–0x07F) in the programming construct range.*
+*AST_OPAQUE occupies slot 0x07C of the programming construct range (§16.2).*
 
 #### 16.8.2 Token Format
 
@@ -5951,60 +5954,7 @@ Estimated ratios (to be validated by Appendix H benchmarks):
 
 ### 16.12 BBP-AST Validation Rules
 
-Added to Section 13.2.1 as **Axiom Group E — Code Structural Consistency:**
-
-```
-E1: Every FUNC_DEF block MUST contain at least one identifier
-    (the function name), except for anonymous functions (lambdas)
-    inside FUNC_CALL arguments.
-    SEVERITY: MAJOR (warning)
-
-E2: Every FUNC_CALL block MUST contain at least one identifier
-    or REFERENCE as its first element (the called function).
-    SEVERITY: CRITICAL (error)
-
-E3: A RETURN or YIELD token MUST be inside a FUNC_DEF block
-    (at any nesting depth).
-    SEVERITY: CRITICAL (error)
-
-E4: A LOOP_BREAK or LOOP_CONTINUE token MUST be inside a
-    LOOP_FOR or LOOP_WHILE block (at any nesting depth).
-    SEVERITY: CRITICAL (error)
-
-E5: A CONDITIONAL block MUST contain at least one COND_BRANCH.
-    SEVERITY: CRITICAL (error)
-
-E6: A COND_ELSE block MUST be the last child of a CONDITIONAL
-    block and MUST NOT have a condition expression.
-    SEVERITY: MAJOR (warning)
-
-E7: A MATCH block MUST contain at least one MATCH_ARM.
-    SEVERITY: CRITICAL (error)
-
-E8: A TRY_CATCH block MUST contain exactly one TRY_BODY and
-    at least one CATCH_BODY or FINALLY_BODY.
-    SEVERITY: CRITICAL (error)
-
-E9: A REFERENCE inside a BBP-AST block SHOULD point to an
-    identifier defined in the current scope chain.
-    SEVERITY: MINOR (warning — may reference external symbols)
-
-E10: ASSIGN MUST be followed by exactly two elements: a target
-     (REFERENCE or member-access expression) and a value
-     (expression, literal, or FUNC_CALL).
-     SEVERITY: MAJOR (warning)
-
-E11: An AST_OPAQUE block (CONTROL 0x07C) MUST contain at least
-     one LANG_* UET (Group 5) as its first content token.
-     An AST_OPAQUE without a language identifier is invalid.
-     SEVERITY: MAJOR (error)
-
-E12: An AST_OPAQUE block SHOULD contain a node_kind identifier
-     as its second content token (DICT_WORD or LITERAL).
-     Absence triggers a warning but is not an error (the block
-     is still navigable, just less informative).
-     SEVERITY: MINOR (warning)
-```
+The BBP-AST validation rules are normative in §13.2.1 as **Axiom Group E — Code Structural Consistency** (E1–E16). They are not repeated here, so that a single copy is maintained.
 
 ---
 
@@ -7519,14 +7469,14 @@ This example demonstrates the distinctive power of BBP-CoT: the reasoning trace 
 
 | Decision | Rationale | Trade-off |
 |----------|-----------|-----------|
-| Code constructs as CONTROL payloads, not new meta-types | Reuses existing CONTROL mechanics; 32 slots in 0x060-0x07F suffice; no meta-type budget consumed | Code tokens require 2-step decoding (CONTROL → FEATURES → construct) |
+| Code constructs as CONTROL payloads, not new meta-types | Reuses existing CONTROL mechanics; 48 slots in 0x060-0x08F (41 assigned) suffice; no meta-type budget consumed | Code tokens require 2-step decoding (CONTROL → FEATURES → construct) |
 | Structural context for identifiers, not dedicated meta-types | Follows compositionality principle; avoids consuming Group 3 reserved slots; consistent with BBP philosophy | Parser must track enclosing construct for identifier typing |
 | Group 7 for meta-cognition, not new CONTROL payloads | Meta-cognitive blocks need START/END nesting, FEATURES sub-fields, and are ontologically distinct from control flow | Consumes 7 of 14 remaining meta-type slots |
 | RETRACTION requires REFERENCE | Machine-precise target identification; structural integrity | 2 tokens per retraction (RETRACTION + REFERENCE) |
 | CONFIDENCE as separate UET, not Deklinabidea reuse | Full FEATURES payload field for fine-grained confidence; clear separation | 1 extra token per annotated block |
 | REASONING_START/END as CONTROL structure payloads | Consistent with SENT_START, PARA_START pattern; reasoning is structural scope | 2 tokens overhead per reasoning chain |
 | Mechanical code pipeline (parser → normalizer) | Deterministic, LLM-free for production; leverages existing language tooling | LLM still needed for semantic enrichment in training |
-| 24 programming constructs (not more) | Covers universal patterns; language-specific constructs via MODIFIER annotations | Very exotic constructs need composition |
+| 41 programming constructs (no more without a spec revision) | Covers universal patterns; language-specific constructs via MODIFIER annotations | Very exotic constructs need composition |
 | **r16: Extended voice and clusivity as bound modifier tokens** | **Zero format change; zero cost for languages that don't need them; backward compatible** | **One extra token per verb for languages that use extended voice or clusivity** |
 | **r16: Forbidden aspect combinations (C5)** | **Eliminates semantically incoherent Teacher outputs at validation time** | **Loses some theoretical expressiveness for edge cases** |
 | **r16: Domain-specific profiles** | **Same 32-bit format, same axioms; only vocabulary assignments change** | **Multiple vocabularies to maintain per domain** |
@@ -7747,6 +7697,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-2 | Numeric meta-type codes and 12-bit leftovers | §2.3, §5.1 | FIX: the §2.3 Class B list swapped the octal codes of NUM_COMPLEX and NUM_FRACTION; it now matches §5.1 and §10.1 (NUM_COMPLEX = 0o13, NUM_FRACTION = 0o14). The §5.1 catalog's inline ranges for NUM_NATURAL and NUM_INTEGER, and two catalog notes (SCI_MEDICINE/SCI_CHEMISTRY "High IDs (>4095)", LANG_HUMAN "cannot be encoded in 12 bits"), still described the pre-r33 12-bit layout; they now reflect the 32-bit value (§10.1) and 25-bit concept_id (§2.3). |
 | C-3 | Test-vector arithmetic | App D.4, App H.1.3 | FIX: EV-1 Token 1 placed tense and subject at the pre-BBP-64 bit positions (bits 7 and 4); they are now at bits 16–15 and 14–12, with the 3-bit system field at 30–28 (§3.1). H.1.3: meta-type 0x3F with concept_id 0x1FFFFFF yields LEMMA 0x7FFFFFFF, not 0x7FE00000. |
 | C-4 | Dangling cross-references repointed | §1.3, §1.12, §4.8, §5.1, §12.7, §13.2.1, §15.3, §15.5, App H | FIX: references to sections that no longer exist are repointed to the sections that hold the content: CLF auxiliary tokens §4.11 → §4.12; TAM §3.3.2–3.3.6 → §3.4/§3.6; transitivity §3.3.1 → §3.2; ditransitive §3.3.7 (BBP-32 pair table) → §3.7; evidentiality §6.7.2 → §3.8; VOICE_EXT §6.7.4 → §3.5; CLUSIVITY §6.7.5 → §3.9; TOPICAL §4.5.1 → §4.5; compositional generalization benchmark "Appendix H.8" → §15.5.5 (where its procedure and threshold are defined). Two lost headings restored without content change: §13.3 Compiler (its body had been left under Axiom Group K) and App H.2 SIMD Decoding Throughput (its metrics followed H.1.3 headless). References to the removed §2.8 subsections dropped. |
+| C-5 | Registry and rule hygiene | §5.4, §11.5, §13.2.1, §16.2, §16.7, §16.8, §16.12, App G | FIX: §5.4 had two rules numbered 3; rules renumbered 1–20. §11.5 declared 0x080–0x08F both Programming and Reserved; the Reserved row is removed (§16.2 assigns 0x087–0x088 and reserves 0x089–0x08F). The programming construct count is unified to the 41 constructs actually defined (96–136) in a 48-slot range 0x060–0x08F (§11.5, §16.2, §16.7, §16.8, App G previously said 24, 32 or 38). Axiom Group J, defined in §10.3.3, is now listed in the §13.2.1 axiom index. §16.12 repeated Axiom Group E but only up to E12; the copy is replaced by a pointer to the single normative copy (E1–E16) in §13.2.1. |
 
 ### Changelog (r40 → r41)
 
