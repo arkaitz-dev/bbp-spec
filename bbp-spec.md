@@ -2402,7 +2402,7 @@ A combinatorial generator produces MATH_EXPRESSION BBP structures; the runtime e
 Training example (mechanically generated):
 [MATH_EXPRESSION, EXECUTABLE=1, START]
   [NUM_NATURAL, sign=0, magnitude=1, FEATURES=3]
-  [MATH_OPERATOR, +]
+  [MATH_OPERATOR, add]
   [NUM_NATURAL, sign=0, magnitude=1, FEATURES=2]
 [MATH_EXPRESSION, END]
 [NUM_NATURAL, sign=0, magnitude=2, FEATURES=5]    ← inserted by runtime
@@ -2424,17 +2424,17 @@ The model learns to deploy MATH_EXPRESSION within structured reasoning chains, u
 
   [EVIDENCE, COMPUTATION, START]
     [MATH_EXPRESSION, EXECUTABLE=1, START]
-      [NUM_NATURAL, value=17] [MATH_OPERATOR, %] [NUM_NATURAL, value=2]
+      [NUM_NATURAL, value=17] [MATH_OPERATOR, mod_floor] [NUM_NATURAL, value=2]
     [MATH_EXPRESSION, END]
     [NUM_NATURAL, value=1]    ← runtime: 17%2=1, not divisible
 
     [MATH_EXPRESSION, EXECUTABLE=1, START]
-      [NUM_NATURAL, value=17] [MATH_OPERATOR, %] [NUM_NATURAL, value=3]
+      [NUM_NATURAL, value=17] [MATH_OPERATOR, mod_floor] [NUM_NATURAL, value=3]
     [MATH_EXPRESSION, END]
     [NUM_NATURAL, value=2]    ← runtime: 17%3=2, not divisible
 
     [MATH_EXPRESSION, EXECUTABLE=1, START]
-      [NUM_NATURAL, value=17] [MATH_OPERATOR, sqrt]
+      [NUM_NATURAL, value=17] [MATH_FUNCTION, sqrt]
     [MATH_EXPRESSION, END]
     [NUM_REAL, value≈4.123]   ← runtime: √17≈4.123, upper bound for trial division
   [EVIDENCE, END]
@@ -3284,9 +3284,9 @@ The following categories of relational markers carry semantic content that canno
 
 | Surface marker | BBP encoding |
 |----------------|-------------|
-| más que / more than | MATH_OPERATOR (0o22), FEATURES=GREATER_THAN |
-| menos que / less than | MATH_OPERATOR, FEATURES=LESS_THAN |
-| tan... como / as... as | MATH_OPERATOR, FEATURES=EQUAL + SEM context |
+| más que / more than | MATH_OPERATOR (0o22) `gt` (§5.5.4) |
+| menos que / less than | MATH_OPERATOR `lt` |
+| tan... como / as... as | MATH_OPERATOR `eq` + SEM context |
 | cuanto más... más / the more... the more | MODAL (0o64) + proportional structure |
 
 **C — Discourse particles with no NP government.** These modify the entire utterance rather than governing a specific NP.
@@ -4534,7 +4534,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
     "declension": { "case": "ERG", "number": "SINGULAR", "determiner": "DEF" }
   },
   {
-    "type": "ENTITY", "meta_type": "MATH_OPERATOR", "value": ">",
+    "type": "ENTITY", "meta_type": "MATH_OPERATOR", "value": "gt",
     "flow": "UNIT"
   },
   {
@@ -4572,7 +4572,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
 
 Glosses: 溫度 'temperature', 系統 'system', 警報 'alert', 啟動 'activate'. Each is a lexicalised two-character word, so each compiles to a synthetic identifier (§5.6.2) from its characters' ranks in `tables/han-rank-v1.txt`: 溫 739, 度 99 → 0x19588F; 系 231, 統 225 → 0x11D239; 警 450, 報 336 → 0x141A16; 啟 800, 動 56 → 0x1AC758.
 
-**Compiled tokens (operator ">" assumed to be concept 5):**
+**Compiled tokens:**
 
 Each token is 64 bits: `[LEMMA(32)][FEATURES(32)]`.
 
@@ -4588,10 +4588,10 @@ Token 1: DICT_WORD(0) UNIT, 溫度 'temperature' (synthetic 0x19588F), ERG, SING
                                                flow=UNIT, case=ERG(2), num=SINGULAR(1), det=DEF(1)
   → [0x0019588F][0x04440000]
 
-Token 2: MATH_OPERATOR(0o22=18) UNIT, concept=5 (operator ">")
-  LEMMA:    (0<<31)|(18<<25)|5  = 0x24000005
+Token 2: MATH_OPERATOR(0o22=18) UNIT, `gt` (registry ID 0x013, §5.5.4)
+  LEMMA:    (0<<31)|(18<<25)|0x013 = 0x24000013
   FEATURES: 0x00000000          flow=UNIT, no grammar
-  → [0x24000005][0x00000000]
+  → [0x24000013][0x00000000]
 
 Token 3: NUM_NATURAL(0o10=8), value=100 (§10.1: no case, no flow field)
   LEMMA:    (0<<31)|(8<<25)|(0<<24)|(6<<20)|(0<<19) = 0x10600000
@@ -5834,32 +5834,7 @@ TYPE_PARAM uses flow=UNIT for concrete types (FEATURES points to the primitive t
 
 Expressions in BBP-AST reuse the existing Mathematics meta-types (Group 2) extensively. Arithmetic, comparison, and logical operations use MATH_OPERATOR (0o22). Numeric literals use NUM_* (Group 1). The nesting mechanics of MATH_EXPRESSION (0o23) represent operator precedence and grouping.
 
-**Operator FEATURES registry extension for programming:**
-
-| Payload | Operator | Description |
-|---------|----------|-------------|
-| 0–15 | (existing) | +, −, ×, ÷, =, <, >, ≤, ≥, ≠, ... |
-| 16 | `==` | Equality comparison (distinct from assignment) |
-| 17 | `!=` | Inequality |
-| 18 | `&&` / `and` | Logical AND |
-| 19 | `\|\|` / `or` | Logical OR |
-| 20 | `!` / `not` | Logical NOT |
-| 21 | `&` | Bitwise AND |
-| 22 | `\|` | Bitwise OR |
-| 23 | `^` | Bitwise XOR |
-| 24 | `~` | Bitwise NOT |
-| 25 | `<<` | Left shift |
-| 26 | `>>` | Right shift |
-| 27 | `%` / `mod` | Modulo |
-| 28 | `**` / `pow` | Exponentiation |
-| 29 | `..` | Range |
-| 30 | `.` | Member access |
-| 31 | `::` | Scope resolution / namespace |
-| 32 | `->` | Arrow (return type, lambda) |
-| 33 | `=>` | Fat arrow (match arm, lambda) |
-| 34 | `?` | Error propagation (Rust `?`, Zig `try`) |
-| 35 | `[]` | Index access |
-| 36 | `as` | Type cast |
+**Operators.** Programming operators are entries of the MATH_OPERATOR registry (§5.5.4), keyed by operation: `==` is `eq`; `&&` and `||` are `and_short` and `or_short`; `%` is `rem_trunc` (C, Rust, Zig) or `mod_floor` (Python) according to the source language; `/` on integers is `div_trunc` or `div_floor`; `>>` is `shr_arith` or `shr_logical`; `..` is `range_half_open` or `range_closed`. Assignment, member access, indexing and the function/match arrows are CONTROL constructs (ASSIGN, PROPERTY_ACCESS, INDEX_ACCESS, FUNC_DEF, LAMBDA, MATCH_ARM, §16.2). Scope resolution `::`, error propagation `?` and type cast `as` have no v1.0 entry; they are AST_OPAQUE nodes (§16.8).
 
 ### 16.6 Nesting Conventions and Scope
 
@@ -5877,9 +5852,11 @@ BBP-AST uses the same START/END stack mechanics defined in Section 7. Programmin
     [CONTROL, CONDITIONAL, flow=START]                     depth 2→3
       [CONTROL, COND_BRANCH, flow=START]                   depth 3→4
         — condition —
-        [REFERENCE, FEATURES→"n"]                           depth 4
-        [MATH_OPERATOR, FEATURES=≤]                         depth 4
-        [NUM_NATURAL, FEATURES=1]                           depth 4
+        [MATH_EXPRESSION, flow=START]                      depth 4→5
+          [REFERENCE, FEATURES→"n"]                         depth 5
+          [MATH_OPERATOR, le]                               depth 5
+          [NUM_NATURAL, FEATURES=1]                         depth 5
+        [MATH_EXPRESSION, flow=END]                        depth 5→4
         — body —
         [CONTROL, RETURN, flow=UNIT]                       depth 4
         [NUM_NATURAL, FEATURES=1]                           depth 4
@@ -5889,12 +5866,12 @@ BBP-AST uses the same START/END stack mechanics defined in Section 7. Programmin
     [CONTROL, RETURN, flow=UNIT]                           depth 2
     [MATH_EXPRESSION, flow=START]                          depth 2→3
       [REFERENCE, FEATURES→"n"]                             depth 3
-      [MATH_OPERATOR, FEATURES=×]                           depth 3
+      [MATH_OPERATOR, mul]                           depth 3
       [CONTROL, FUNC_CALL, flow=START]                     depth 3→4
         [REFERENCE, FEATURES→"factorial"]                   depth 4
         [MATH_EXPRESSION, flow=START]                      depth 4→5
           [REFERENCE, FEATURES→"n"]                         depth 5
-          [MATH_OPERATOR, FEATURES=−]                       depth 5
+          [MATH_OPERATOR, sub]                       depth 5
           [NUM_NATURAL, FEATURES=1]                         depth 5
         [MATH_EXPRESSION, flow=END]                        depth 5→4
       [CONTROL, FUNC_CALL, flow=END]                       depth 4→3
@@ -5950,14 +5927,14 @@ The core constructs (FUNC_DEF, ASSIGN, VAR_DECL, LOOP_*, CONDITIONAL, RETURN) di
 [REFERENCE, FEATURES→"x"]                  → target (left-hand side)
 [MATH_EXPRESSION, flow=START]
   [REFERENCE, FEATURES→"x"]                → current value
-  [MATH_OPERATOR, FEATURES=+]
+  [MATH_OPERATOR, add]
   [NUM_NATURAL, FEATURES=1]
 [MATH_EXPRESSION, flow=END]
 ```
 
 #### 16.7.2 Object-Oriented
 
-CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF. IMPL_BLOCK handles the Rust/Go pattern of separate implementation. Member access uses MATH_OPERATOR with FEATURES=`.` (member access).
+CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF. IMPL_BLOCK handles the Rust/Go pattern of separate implementation. Member access uses the CONTROL construct PROPERTY_ACCESS (0x087, §16.2) (member access).
 
 ```
 — Class definition with method —
@@ -6006,16 +5983,16 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
 ```
 — "list.map(|x| x * 2).filter(|x| x > 10)" —
 [CONTROL, FUNC_CALL, flow=START]                     → .filter(...)
-  [MATH_OPERATOR, FEATURES=. (member)]
+  [CONTROL, PROPERTY_ACCESS, flow=UNIT]
   [CONTROL, FUNC_CALL, flow=START]                   → .map(...)
-    [MATH_OPERATOR, FEATURES=. (member)]
+    [CONTROL, PROPERTY_ACCESS, flow=UNIT]
     [REFERENCE, FEATURES→"list"]
     [NAME_WORK, LITERAL, "map", UNIT]
     [CONTROL, FUNC_DEF, flow=START]                  → lambda |x| x * 2
       [NAME_WORK, LITERAL, "x", UNIT]               → param (no func name = lambda)
       [MATH_EXPRESSION, flow=START]
         [REFERENCE, FEATURES→"x"]
-        [MATH_OPERATOR, FEATURES=×]
+        [MATH_OPERATOR, mul]
         [NUM_NATURAL, FEATURES=2]
       [MATH_EXPRESSION, flow=END]
     [CONTROL, FUNC_DEF, flow=END]
@@ -6025,7 +6002,7 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
     [NAME_WORK, LITERAL, "x", UNIT]
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"x"]
-      [MATH_OPERATOR, FEATURES=>]
+      [MATH_OPERATOR, gt]
       [NUM_NATURAL, FEATURES=10]
     [MATH_EXPRESSION, flow=END]
   [CONTROL, FUNC_DEF, flow=END]
@@ -6093,7 +6070,7 @@ A Rust-aware renderer would produce `'a`. A generic renderer would produce `/* R
   [DICT_WORD, flow=UNIT, FEATURES=DECORATOR_ID]         → node_kind: "decorator"
   [CONTROL, FUNC_CALL, flow=START]                     → @app.route("/api")
     [NAME_WORK, LITERAL, "app", ...]
-    [MATH_OPERATOR, FEATURES=. (member)]
+    [CONTROL, PROPERTY_ACCESS, flow=UNIT]
     [NAME_WORK, LITERAL, "route", ...]
     [NAME_WORK, LITERAL, "/api", ...]
   [CONTROL, FUNC_CALL, flow=END]
@@ -6131,17 +6108,20 @@ The TRY_CATCH / TRY_BODY / CATCH_BODY / FINALLY_BODY constructs cover both excep
 [CONTROL, TRY_CATCH, flow=END]
 ```
 
-**Value-based (Rust/Zig style):** The `?` operator (MATH_OPERATOR FEATURES=34) propagates errors inline. For explicit matching on Result/Option, use MATCH/MATCH_ARM:
+**Value-based (Rust/Zig style):** Rust's `?` (Zig's `try`) propagates errors inline. It has no universal construct in v1.0, so it is an AST_OPAQUE node (§16.8). For explicit matching on Result/Option, use MATCH/MATCH_ARM:
 
 ```
 — "let value = try_parse(input)?" —
 [CONTROL, VAR_DECL, flow=START]
   [NAME_WORK, LITERAL, "value", UNIT]
-  [CONTROL, FUNC_CALL, flow=START]
-    [NAME_WORK, LITERAL, "try_parse", UNIT]
-    [REFERENCE, FEATURES→"input"]
-  [CONTROL, FUNC_CALL, flow=END]
-  [MATH_OPERATOR, FEATURES=? (error_propagation)]
+  [CONTROL, AST_OPAQUE, flow=START]
+    [LANG_COMPILED, flow=UNIT, FEATURES=3]           → Rust
+    [NAME_WORK, LITERAL, "error_propagation", UNIT]  → node_kind (Axiom E12)
+    [CONTROL, FUNC_CALL, flow=START]
+      [NAME_WORK, LITERAL, "try_parse", UNIT]
+      [REFERENCE, FEATURES→"input"]
+    [CONTROL, FUNC_CALL, flow=END]
+  [CONTROL, AST_OPAQUE, flow=END]
 [CONTROL, VAR_DECL, flow=END]
 ```
 
@@ -6399,9 +6379,9 @@ Marks a block of content as evidential support for a subsequent or enclosing CON
   — BBP content: the evidence —
   [MATH_EXPRESSION, flow=START]
     [NUM_NATURAL, FEATURES=42]
-    [MATH_OPERATOR, FEATURES=%]
+    [MATH_OPERATOR, mod_floor]
     [NUM_NATURAL, FEATURES=2]
-    [MATH_OPERATOR, FEATURES==]
+    [MATH_OPERATOR, eq]
     [NUM_NATURAL, FEATURES=0]
   [MATH_EXPRESSION, flow=END]
 [EVIDENCE, flow=END]
@@ -6606,16 +6586,18 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
     [REFERENCE, FEATURES→"counter"]
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"counter"]
-      [MATH_OPERATOR, FEATURES=−]
+      [MATH_OPERATOR, sub]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
 
   [EVIDENCE, flow=START, FEATURES=0x601]         → CONSTRAINT evidence
     — The counter is bounded below by 0 —
-    [REFERENCE, FEATURES→"counter"]
-    [MATH_OPERATOR, FEATURES=≥]
-    [NUM_NATURAL, FEATURES=0]
+    [MATH_EXPRESSION, flow=START]
+      [REFERENCE, FEATURES→"counter"]
+      [MATH_OPERATOR, ge]
+      [NUM_NATURAL, FEATURES=0]
+    [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
 
   [INFERENCE_STEP, FEATURES=0x500, flow=UNIT]    → MATHEMATICAL: INDUCTION
@@ -7439,7 +7421,7 @@ def factorial(n):
   },
   {
     "type": "ENTITY", "meta_type": "MATH_OPERATOR",
-    "value": "<=", "flow": "UNIT"
+    "value": "le", "flow": "UNIT"
   },
   {
     "type": "ENTITY", "meta_type": "NUM_NATURAL",
@@ -7479,7 +7461,7 @@ def factorial(n):
   },
   {
     "type": "ENTITY", "meta_type": "MATH_OPERATOR",
-    "value": "*", "flow": "UNIT"
+    "value": "mul", "flow": "UNIT"
   },
   {
     "type": "ENTITY", "meta_type": "CONTROL",
@@ -7499,7 +7481,7 @@ def factorial(n):
   },
   {
     "type": "ENTITY", "meta_type": "MATH_OPERATOR",
-    "value": "-", "flow": "UNIT"
+    "value": "sub", "flow": "UNIT"
   },
   {
     "type": "ENTITY", "meta_type": "NUM_NATURAL",
@@ -7543,9 +7525,9 @@ Token 6:    [CONTROL, MATCH_ARM, flow=START]
               — pattern: n % 15 == 0 —
 Token 7:      [MATH_EXPRESSION, flow=START]
 Token 8:        [REFERENCE, FEATURES=3, UNIT]          → n
-Token 9:        [MATH_OPERATOR, FEATURES=% (mod)]
+Token 9:        [MATH_OPERATOR, mod_floor]
 Token 10:       [NUM_NATURAL, FEATURES=15]
-Token 11:       [MATH_OPERATOR, FEATURES=== (eq)]
+Token 11:       [MATH_OPERATOR, eq]
 Token 12:       [NUM_NATURAL, FEATURES=0]
 Token 13:     [MATH_EXPRESSION, flow=END]
               — body: return "FizzBuzz" —
@@ -7559,9 +7541,9 @@ Token 18:   [CONTROL, MATCH_ARM, flow=START]
               — pattern: n % 3 == 0 —
 Token 19:     [MATH_EXPRESSION, flow=START]
 Token 20:       [REFERENCE, FEATURES=3, UNIT]
-Token 21:       [MATH_OPERATOR, FEATURES=%]
+Token 21:       [MATH_OPERATOR, mod_floor]
 Token 22:       [NUM_NATURAL, FEATURES=3]
-Token 23:       [MATH_OPERATOR, FEATURES===]
+Token 23:       [MATH_OPERATOR, eq]
 Token 24:       [NUM_NATURAL, FEATURES=0]
 Token 25:     [MATH_EXPRESSION, flow=END]
 Token 26:     [CONTROL, RETURN, flow=UNIT]
@@ -7604,9 +7586,9 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x301]             → COMPUTATION, weight=0, id=1
     [MATH_EXPRESSION, flow=START]
       [NUM_NATURAL, FEATURES=42]
-      [MATH_OPERATOR, FEATURES=%]
+      [MATH_OPERATOR, mod_floor]
       [NUM_NATURAL, FEATURES=2]
-      [MATH_OPERATOR, FEATURES===]
+      [MATH_OPERATOR, eq]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
@@ -7654,7 +7636,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     [REFERENCE, FEATURES→"counter"]
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"counter"]
-      [MATH_OPERATOR, FEATURES=−]
+      [MATH_OPERATOR, sub]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
@@ -7663,7 +7645,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     — BBP-NL: "The loop condition is counter > 0" —
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"counter"]
-      [MATH_OPERATOR, FEATURES=>]
+      [MATH_OPERATOR, gt]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
@@ -7712,7 +7694,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     — BBP-AST: the actual comparison in the code —
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"n"]
-      [MATH_OPERATOR, FEATURES=≤]
+      [MATH_OPERATOR, le]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
@@ -7766,7 +7748,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     [UAT: "validate", NOR-NORK, PRES, IMPERF, AFF, IMP, S:HURA, O:HURA]
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"n"]
-      [MATH_OPERATOR, FEATURES=≥]
+      [MATH_OPERATOR, ge]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
   [CONCLUSION, flow=END]
@@ -8024,6 +8006,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-5 | BBP-IR lemma fields and formal examples in Han | §14.1, §14.2, §14.3, App D.2, D.3 | NORMATIVE CHANGE: `value` (lexical meta-types) and `verb_lemma` are Han lemmas — one ideograph or a lexicalised two-ideograph word. The §14.3 example now uses 溫度, 系統, 警報, 啟動 with their synthetic identifiers; vectors UAT-1 (給), UAT-2 (啟動) and UET-1 (溫度) are rebuilt and UET-3 (牛, natural_gender=FEMININE) is added. Also FIXES in those vectors: Aktionsart/valency codes now follow §2.3 (UAT-1 used 011 for ACCOMPLISHMENT/DITRANSITIVE, defined as 100; UAT-2 and §14.3 used 010 for ACHIEVEMENT/TRANSITIVE, defined as 011), UAT-1's LEMMA shifts were wrong (3<<28 written as 0x03000000) and its FEATURES sum was 0x380097C0 instead of 0x380096C0. A note in §14 states that lemma labels in illustrative listings elsewhere are glosses. |
 | N-6 | Numeric values wrapped; value tokens carry no flow | §4.4, §5.0, §5.1, §10.1, §10.2, §10.3.3 J6–J7, §14.3, §15.5.1, App D.6 (new), App F | NORMATIVE CHANGE: §10.1 puts a 32-bit value in all FEATURES bits, but §10.2 also set flow (LITERAL, START, END) on NUM_NATURAL and NUM_FRACTION tokens, so the spec's own values misparsed (−42 = 0xFFFFFFD6 read as flow=LITERAL; π = 0x40490FDB as START). Value tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL) are now always UNIT with no flow field, and the parser reads the meta-type first. Large fractions and large integers are wrapped by the new NUM_BLOCK meta-type (0o17, Class B; kind FRACTION, BIG_NATURAL, BIG_INTEGER) whose tokens use the standard Entity FEATURES; NUM_COMPLEX, which has no inline value, stays the complex-number wrapper. Also FIXES: §14.3 Token 3 used the pre-r33 layout (value in LEMMA, case in FEATURES) and is now LEMMA 0x10600000 / FEATURES 0x00000064; Appendix F annotated numeric tokens with cases (including the undefined `INST`), now removed; §15.5.1 gave the magnitude field 5 bits instead of 4. New vectors D.6 (−42, π, a wrapped fraction). |
 | N-7 | Mathematical registries | §5.1, §5.5.3–§5.5.8 (new) | NORMATIVE CHANGE: the identity of MATH_OPERATOR, MATH_FUNCTION, MATH_SET and MATH_CONSTANT tokens is a registry ID in the LEMMA (the spec contradicted itself: §14.3 used the LEMMA, §16.5 and §12.0.2 a FEATURES payload whose codes 0–15 were never enumerated). Registries are keyed by operation, not glyph: integer division and remainder are split (div_trunc, div_floor, rem_trunc, mod_floor), ÷ is div_true per §10.4.2, unary minus is distinct, shifts are split, ranges are half-open or closed, ∑ ∏ ∫ d/dx lim are binders. Each row states arity, normative semantics and v1.0 executability; OpenMath symbols and display glyphs are informative only. MATH_VARIABLE uses the code point of its letter (no NFKC). FEATURES of these tokens keep flow and case; bits 24–0 are reserved. |
+| C-9 | Operator usages rewritten against the registry | §5.1, §10.3.4, §12.0.2, §14.3, §16.5–§16.9, §17.4, App E, App F | FIX (follow-up of N-7): every `FEATURES=<glyph>` and `[MATH_OPERATOR, <glyph>]` notation now names a registry entry (`mul`, `le`, `mod_floor`, …); BBP-IR examples use registry names; §14.3 Token 2 is `gt` = 0x013 (LEMMA 0x24000013) instead of the unassigned "concept=5"; the §16.5 payload table (codes 0–15 never enumerated, overlapping CONTROL constructs) is replaced by a pointer to §5.5.4; member access uses CONTROL PROPERTY_ACCESS (it was encoded twice); `sqrt` is a MATH_FUNCTION; comparatives in §12.0.2 map to `gt`, `lt`, `eq`. Two examples changed shape to satisfy existing rules: the factorial condition in §16.6 and a CONSTRAINT evidence in §17.4 are wrapped in MATH_EXPRESSION (§5.4 rule 1), and the Rust `?` example in §16.9 is an AST_OPAQUE node, since `?` has no v1.0 registry entry. |
 
 ### Changelog (r40 → r41)
 
