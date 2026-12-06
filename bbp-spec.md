@@ -2299,8 +2299,8 @@ BBP provides a two-layer mathematical architecture that separates semantic mathe
 ┌─────────────────────▼───────────────────────────────┐
 │  EXECUTION LAYER (BBP Runtime — deterministic)       │
 │  Receives: well-formed MATH_EXPRESSION              │
-│  Evaluates: exact arithmetic, symbolic algebra      │
-│  Inserts: guaranteed-correct result token           │
+│  Evaluates: concrete arithmetic (§10.4.1)           │
+│  Inserts: deterministic result token (§10.4.2)      │
 │  On error: emits MATH_ERROR (never fails silently)  │
 └─────────────────────────────────────────────────────┘
 ```
@@ -2311,8 +2311,9 @@ The EXECUTABLE flag is encoded in bit 0 of the FEATURES word of the MATH_EXPRESS
 
 ```
 MATH_EXPRESSION START token FEATURES:
-  bit  0 : EXECUTABLE (0=declarative/current behaviour, 1=runtime evaluation)
-  bits 1–31: reserved (must be 0 for MATH_EXPRESSION START)
+  bits 31–30: flow (START, §4.3)
+  bits 29–1 : reserved (must be 0 for MATH_EXPRESSION START)
+  bit  0    : EXECUTABLE (0=declarative/current behaviour, 1=runtime evaluation)
 ```
 
 **When EXECUTABLE=1 (normative):**
@@ -2331,8 +2332,9 @@ MATH_EXPRESSION START token FEATURES:
 meta-type: CONTROL (0o66)
 flow: UNIT
 FEATURES encoding:
-  bits 31-28 : error code (4b)
-  bits 27-16 : reserved
+  bits 31-30 : flow (UNIT, §4.3)
+  bits 29-26 : error code (4b)
+  bits 25-16 : reserved (0)
   bits 15-0  : REFERENCE backpointer to the originating MATH_EXPRESSION token
 
 Error codes:
@@ -2341,7 +2343,9 @@ Error codes:
   0x2 = UNDERFLOW
   0x3 = DOMAIN_ERROR        (e.g. sqrt of negative in real domain)
   0x4 = UNDEFINED           (e.g. 0⁰, ∞−∞, 0/0)
-  0x5-0xF = reserved
+  0x5 = UNSUPPORTED         (the expression uses a registry entry or an operand
+                             form that v1.0 does not evaluate, §5.5.3)
+  0x6-0xF = reserved
 ```
 
 A MATH_ERROR does not terminate stream processing. Downstream consumers (other agents, reasoning processors) receive the error signal and may handle it contextually — for example, a BBP-CoT chain may emit a RETRACTION of any HYPOTHESIS that depended on the failed computation.
@@ -2477,9 +2481,11 @@ The generator produces multi-step causal chains over formal domain laws: kinemat
 
 #### 10.4.1 Scope of evaluation
 
-The BBP Runtime is a deterministic symbolic evaluator that operates on well-formed `MATH_EXPRESSION[EXECUTABLE=1]` blocks. Its scope in v1.0 is limited to **concrete arithmetic**: expressions whose leaf nodes are all fully specified numeric tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION). Expressions containing MATH_VARIABLE or MATH_FUNCTION tokens with unbound values are outside v1.0 scope; the runtime MUST emit `MATH_ERROR(UNDEFINED)` for these.
+The BBP Runtime is a deterministic evaluator that operates on well-formed `MATH_EXPRESSION[EXECUTABLE=1]` blocks. Its scope in v1.0 is limited to **concrete arithmetic**: expressions whose leaf nodes are all fully specified numeric tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION). Expressions containing MATH_VARIABLE or MATH_FUNCTION tokens with unbound values are outside v1.0 scope; the runtime MUST emit `MATH_ERROR(UNDEFINED)` for these.
 
 Symbolic algebra (e.g., `x + x → 2x`) is a v1.1 candidate and MUST NOT be assumed by v1.0 implementations.
+
+**Executable set (normative).** v1.0 evaluates exactly the registry entries marked *yes* in the Exec column of §5.5.4 (add, sub, neg, mul, div_true, div_trunc, div_floor, rem_trunc, mod_floor, pow with an integer exponent ≥ 0), §5.5.5 (sqrt, abs, floor, ceil, min, max) and §5.5.7 (pi, e, phi, euler_gamma). Any other entry inside an EXECUTABLE block yields MATH_ERROR(UNSUPPORTED). Relations and transcendental functions are not evaluated in v1.0.
 
 #### 10.4.2 Type coercion policy
 
@@ -2489,7 +2495,12 @@ When an operation mixes numeric types, the following promotion hierarchy applies
 NUM_NATURAL → NUM_INTEGER → NUM_FRACTION → NUM_REAL
 ```
 
-The result type is the widest type present among the operands. A `NUM_NATURAL` divided by a `NUM_NATURAL` that produces a non-integer result is promoted to `NUM_FRACTION` if the result is exactly representable as p/q with p, q ≤ 65535, or to `NUM_REAL` otherwise.
+The result type is the widest type present among the operands. A `NUM_NATURAL` divided by a `NUM_NATURAL` that produces a non-integer result is promoted to `NUM_FRACTION`: inline if p and q fit in 16 bits, otherwise as a NUM_BLOCK of kind FRACTION (§10.2), so that the result stays exact. A subtraction of naturals with a negative result is a `NUM_INTEGER`.
+
+**Exactness and precision (normative).**
+- Integer and fraction arithmetic is exact. A result outside the 32-bit inline range is emitted as a NUM_BLOCK of kind BIG_NATURAL or BIG_INTEGER (§10.2); integer overflow is never silent.
+- NUM_REAL arithmetic uses IEEE 754 binary32 with round-to-nearest, ties-to-even; intermediate results are rounded to binary32 after every operation, and fused multiply-add contraction is not allowed. An infinite result is MATH_ERROR(OVERFLOW); a non-zero result that rounds to zero is MATH_ERROR(UNDERFLOW).
+- `sqrt` is correctly rounded; constants are their correctly rounded binary32 values.
 
 **Canonical form for NUM_FRACTION Runtime output (normative).** The result token emitted by the BBP Runtime after evaluating a MATH_EXPRESSION MUST be in reduced canonical form:
 
@@ -8007,6 +8018,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-6 | Numeric values wrapped; value tokens carry no flow | §4.4, §5.0, §5.1, §10.1, §10.2, §10.3.3 J6–J7, §14.3, §15.5.1, App D.6 (new), App F | NORMATIVE CHANGE: §10.1 puts a 32-bit value in all FEATURES bits, but §10.2 also set flow (LITERAL, START, END) on NUM_NATURAL and NUM_FRACTION tokens, so the spec's own values misparsed (−42 = 0xFFFFFFD6 read as flow=LITERAL; π = 0x40490FDB as START). Value tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL) are now always UNIT with no flow field, and the parser reads the meta-type first. Large fractions and large integers are wrapped by the new NUM_BLOCK meta-type (0o17, Class B; kind FRACTION, BIG_NATURAL, BIG_INTEGER) whose tokens use the standard Entity FEATURES; NUM_COMPLEX, which has no inline value, stays the complex-number wrapper. Also FIXES: §14.3 Token 3 used the pre-r33 layout (value in LEMMA, case in FEATURES) and is now LEMMA 0x10600000 / FEATURES 0x00000064; Appendix F annotated numeric tokens with cases (including the undefined `INST`), now removed; §15.5.1 gave the magnitude field 5 bits instead of 4. New vectors D.6 (−42, π, a wrapped fraction). |
 | N-7 | Mathematical registries | §5.1, §5.5.3–§5.5.8 (new) | NORMATIVE CHANGE: the identity of MATH_OPERATOR, MATH_FUNCTION, MATH_SET and MATH_CONSTANT tokens is a registry ID in the LEMMA (the spec contradicted itself: §14.3 used the LEMMA, §16.5 and §12.0.2 a FEATURES payload whose codes 0–15 were never enumerated). Registries are keyed by operation, not glyph: integer division and remainder are split (div_trunc, div_floor, rem_trunc, mod_floor), ÷ is div_true per §10.4.2, unary minus is distinct, shifts are split, ranges are half-open or closed, ∑ ∏ ∫ d/dx lim are binders. Each row states arity, normative semantics and v1.0 executability; OpenMath symbols and display glyphs are informative only. MATH_VARIABLE uses the code point of its letter (no NFKC). FEATURES of these tokens keep flow and case; bits 24–0 are reserved. |
 | C-9 | Operator usages rewritten against the registry | §5.1, §10.3.4, §12.0.2, §14.3, §16.5–§16.9, §17.4, App E, App F | FIX (follow-up of N-7): every `FEATURES=<glyph>` and `[MATH_OPERATOR, <glyph>]` notation now names a registry entry (`mul`, `le`, `mod_floor`, …); BBP-IR examples use registry names; §14.3 Token 2 is `gt` = 0x013 (LEMMA 0x24000013) instead of the unassigned "concept=5"; the §16.5 payload table (codes 0–15 never enumerated, overlapping CONTROL constructs) is replaced by a pointer to §5.5.4; member access uses CONTROL PROPERTY_ACCESS (it was encoded twice); `sqrt` is a MATH_FUNCTION; comparatives in §12.0.2 map to `gt`, `lt`, `eq`. Two examples changed shape to satisfy existing rules: the factorial condition in §16.6 and a CONSTRAINT evidence in §17.4 are wrapped in MATH_EXPRESSION (§5.4 rule 1), and the Rust `?` example in §16.9 is an AST_OPAQUE node, since `?` has no v1.0 registry entry. |
+| S-3 | Runtime scope, exactness and error layout stated precisely | §10.3, §10.3.1, §10.3.2, §10.4.1, §10.4.2 | SEMANTICS SHIFT: the runtime was described as evaluating "exact arithmetic, symbolic algebra" and inserting a "guaranteed-correct result", contradicting §10.4.1 (symbolic algebra is v1.1) and float32 NUM_REAL. Now: the executable set is the registry entries marked executable (§5.5); anything else yields the new MATH_ERROR code UNSUPPORTED (0x5); NUM_REAL uses binary32 round-to-nearest-even with per-operation rounding and no FMA contraction; integer and fraction results stay exact — large fractions become NUM_BLOCK FRACTION instead of silently falling to NUM_REAL, and large integers become NUM_BLOCK BIG_* instead of overflowing. FIXES: the EXECUTABLE flag layout reserved bits 1–31 although flow=START sets bit 30 (now: flow 31–30, reserved 29–1, EXECUTABLE bit 0); the MATH_ERROR code occupied bits 31–28, overlapping flow and case (now bits 29–26). Why: a deterministic layer is only useful if its results and limits are exactly specified (review panel, author's adoption, r42). |
 
 ### Changelog (r40 → r41)
 
