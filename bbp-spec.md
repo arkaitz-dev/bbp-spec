@@ -4302,13 +4302,15 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 
 ## 14. BBP-IR — JSON Intermediate Representation
 
+**Note on examples.** The schema, the full example of §14.3 and the test vectors of Appendix D use real Han lemmas (§5.6) and exact identifiers. Elsewhere in this document, illustrative token listings such as `[DICT_WORD, "libro"]` or `[say, UAT, …]` write the lemma as a gloss in some natural language for readability; the corresponding stream token carries the Han identifier of that concept.
+
 ### 14.1 Entity Object
 
 ```json
 {
   "type": "ENTITY",
   "meta_type": "DICT_WORD | PRONOUN | ADJECTIVE | NUM_NATURAL | ...",
-  "value": "string_lemma | number",
+  "value": "han_lemma | registry_name | string | number",
   "flow": "UNIT | START | END | LITERAL",
   "byte_length": null,
   "declension": {
@@ -4322,6 +4324,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 }
 ```
 
+- `value`: for lexical meta-types (§5.6), a `han_lemma`: one Han ideograph, or two ideographs when they form one lexicalised word (compiled to a synthetic ID); traditional script. For Class C meta-types, the registry's canonical name (§5.5). For Class A meta-types, the string the dictionary is keyed by (§13.6). For numbers, the number.
 - `byte_length`: Only for flow=LITERAL. Number of raw bytes.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
 - `reference_target`: Only for meta_type=REFERENCE. 0-based logical token index.
@@ -4340,7 +4343,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 ```json
 {
   "type": "ACTION",
-  "verb_lemma": "string_infinitive",
+  "verb_lemma": "han_lemma",
   "morphology": {
     "system": "NOR | NOR_NORK | NOR_NORI | NOR_NORI_NORK",
     "polarity": "AFF | NEG",
@@ -4360,6 +4363,8 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
   }
 }
 ```
+
+`verb_lemma` is a `han_lemma` as for `value` in §14.1 (one ideograph or a lexicalised two-ideograph word, §5.6).
 
 **`bound_modifiers.evidential`** (optional):
 
@@ -4400,7 +4405,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
     "value": "condition", "flow": "START"
   },
   {
-    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "temperature",
+    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "溫度",
     "flow": "UNIT",
     "declension": { "case": "ERG", "number": "SINGULAR", "determiner": "DEF" }
   },
@@ -4419,17 +4424,17 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
     "declension": { "case": "MOT", "number": "SINGULAR", "determiner": "NONE" }
   },
   {
-    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "system",
+    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "系統",
     "flow": "UNIT",
     "declension": { "case": "ERG", "number": "SINGULAR", "determiner": "DEF" }
   },
   {
-    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "alert",
+    "type": "ENTITY", "meta_type": "DICT_WORD", "value": "警報",
     "flow": "UNIT",
     "declension": { "case": "ABS", "number": "SINGULAR", "determiner": "DEF" }
   },
   {
-    "type": "ACTION", "verb_lemma": "activate",
+    "type": "ACTION", "verb_lemma": "啟動",
     "morphology": {
       "system": "NOR_NORK", "polarity": "NEG", "aspect": "PERF",
       "voice": "ACTIVE", "mood": "IND", "tense": "PAST",
@@ -4442,7 +4447,9 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
 ]
 ```
 
-**Compiled tokens (assuming dict IDs: temperature=201, >=5, system=202, alert=203, activate=verb 100):**
+Glosses: 溫度 'temperature', 系統 'system', 警報 'alert', 啟動 'activate'. Each is a lexicalised two-character word, so each compiles to a synthetic identifier (§5.6.2) from its characters' ranks in `tables/han-rank-v1.txt`: 溫 739, 度 99 → 0x19588F; 系 231, 統 225 → 0x11D239; 警 450, 報 336 → 0x141A16; 啟 800, 動 56 → 0x1AC758.
+
+**Compiled tokens (operator ">" assumed to be concept 5):**
 
 Each token is 64 bits: `[LEMMA(32)][FEATURES(32)]`.
 
@@ -4452,11 +4459,11 @@ Token 0: MATH_EXPRESSION(0o23=19) START
   FEATURES: (1<<30)|0           = 0x40000000   flow=START
   → [0x26000000][0x40000000]
 
-Token 1: DICT_WORD(0) UNIT, concept=temperature(201), ERG, SINGULAR, DEF
-  LEMMA:    (0<<31)|(0<<25)|201 = 0x000000C9
+Token 1: DICT_WORD(0) UNIT, 溫度 'temperature' (synthetic 0x19588F), ERG, SINGULAR, DEF
+  LEMMA:    (0<<31)|(0<<25)|(0<<23)|0x19588F = 0x0019588F   natural_gender=UNSPECIFIED
   FEATURES: (0<<30)|(2<<25)|(1<<22)|(1<<18) = 0x04440000
                                                flow=UNIT, case=ERG(2), num=SINGULAR(1), det=DEF(1)
-  → [0x000000C9][0x04440000]
+  → [0x0019588F][0x04440000]
 
 Token 2: MATH_OPERATOR(0o22=18) UNIT, concept=5 (operator ">")
   LEMMA:    (0<<31)|(18<<25)|5  = 0x24000005
@@ -4475,29 +4482,29 @@ Token 4: MATH_EXPRESSION(19) END, MOT, SINGULAR, NONE
                                                    flow=END, case=MOT(0x0E), num=SINGULAR, det=NONE
   → [0x26000000][0x9C400000]
 
-Token 5: DICT_WORD(0) UNIT, concept=system(202), ERG, SINGULAR, DEF
-  LEMMA:    (0<<31)|(0<<25)|202 = 0x000000CA
+Token 5: DICT_WORD(0) UNIT, 系統 'system' (synthetic 0x11D239), ERG, SINGULAR, DEF
+  LEMMA:    (0<<31)|(0<<25)|(0<<23)|0x11D239 = 0x0011D239
   FEATURES: 0x04440000           flow=UNIT, case=ERG, num=SINGULAR, det=DEF
-  → [0x000000CA][0x04440000]
+  → [0x0011D239][0x04440000]
 
-Token 6: DICT_WORD(0) UNIT, concept=alert(203), ABS, SINGULAR, DEF
-  LEMMA:    (0<<31)|(0<<25)|203 = 0x000000CB
+Token 6: DICT_WORD(0) UNIT, 警報 'alert' (synthetic 0x141A16), ABS, SINGULAR, DEF
+  LEMMA:    (0<<31)|(0<<25)|(0<<23)|0x141A16 = 0x00141A16
   FEATURES: (0<<30)|(1<<25)|(1<<22)|(1<<18) = 0x02440000
                                                flow=UNIT, case=ABS, num=SINGULAR, det=DEF
-  → [0x000000CB][0x02440000]
+  → [0x00141A16][0x02440000]
 
-Token 7: Action Token, verb=activate(100), NOR-NORK, NEG, PERF, ACTIVE, IND, PAST, S=HURA(3), O=HURA(3)
-  LEMMA:    (1<<31)|(ACHIEVEMENT<<28)|(TRANSITIVE<<25)|100
-            = 0x80000000|(2<<28)|(2<<25)|0x64
-            = 0x80000000|0x20000000|0x04000000|0x64
-            = 0xA4000064
+Token 7: Action Token, verb=啟動 'activate' (synthetic 0x1AC758), NOR-NORK, NEG, PERF, ACTIVE, IND, PAST, S=HURA(3), O=HURA(3)
+  LEMMA:    (1<<31)|(ACHIEVEMENT<<28)|(TRANSITIVE<<25)|0x1AC758
+            = 0x80000000|(3<<28)|(3<<25)|0x1AC758
+            = 0x80000000|0x30000000|0x06000000|0x001AC758
+            = 0xB61AC758
             (Aktionsart=ACHIEVEMENT: punctual change of state; valency=TRANSITIVE)
   FEATURES: (0<<31)|(1<<28)|(1<<27)|(0<<24)|(0<<22)|(0<<19)|(0<<17)|(1<<15)|(3<<12)|(3<<9)
             = 0x10000000|0x08000000|0x00008000|0x00003000|0x00000600
             = 0x1800B600
             (reserved=0, system=NOR-NORK(1), polarity=NEG(1), aspect=PERF(0),
              voice=ACTIVE(0), mood=IND(0), tense=PAST(1), subj=HURA(3), obj=HURA(3))
-  → [0xA4000064][0x1800B600]
+  → [0xB61AC758][0x1800B600]
 ```
 
 **Bit-level decomposition of Token 7 FEATURES:**
@@ -6948,21 +6955,21 @@ Fields are separated by underscores and annotated with their decoded values. The
 ### D.2 UAT Test Vectors
 
 **Vector UAT-1:** Section 3.6 — "Yo no le di los libros" (I didn't give him the books)
-verb=dar(74), NOR-NORI-NORK, NEG, PERF, ACTIVE, IND, PAST, S=NI(1), O=HURA(3), IO=HURA(3)
+verb=給 'give' (U+7D66), NOR-NORI-NORK, NEG, PERF, ACTIVE, IND, PAST, S=NI(1), O=HURA(3), IO=HURA(3)
 
 ```
 LEMMA:
   bit  31     = 1              Action discriminator
-  bits 30–28  = 011            Aktionsart=ACCOMPLISHMENT (dar: telic, durative transfer)
-  bits 27–25  = 011            valency_class=DITRANSITIVE
-  bits 24– 0  = 74=0x4A        verb_id
+  bits 30–28  = 100            Aktionsart=ACCOMPLISHMENT (give: telic, durative transfer)
+  bits 27–25  = 100            valency_class=DITRANSITIVE
+  bits 24– 0  = 0x7D66         verb_id = code point of 給 (§5.6.1)
 
   (1  << 31) = 0x80000000
-  | (3 << 28)= 0x03000000   Aktionsart=ACCOMPLISHMENT(3)
-  | (3 << 25)= 0x01800000   valency=DITRANSITIVE(3)
-  | 74       = 0x0000004A
+  | (4 << 28)= 0x40000000   Aktionsart=ACCOMPLISHMENT(4)
+  | (4 << 25)= 0x08000000   valency=DITRANSITIVE(4)
+  | 0x7D66   = 0x00007D66
   ──────────────────────────
-  LEMMA      = 0x8480004A
+  LEMMA      = 0xC8007D66
 
 FEATURES:
   bit  31     = 0              reserved
@@ -6986,9 +6993,9 @@ FEATURES:
   | (3 <<  9)= 0x00000600   object=HURA
   | (3 <<  6)= 0x000000C0   indirect=HURA
   ──────────────────────────
-  FEATURES   = 0x380097C0
+  FEATURES   = 0x380096C0
 
-Wire: [LEMMA=0x8480004A][FEATURES=0x380097C0]
+Wire: [LEMMA=0xC8007D66][FEATURES=0x380096C0]
 
 Bits (FEATURES): 0_011_1_000_00_000_00_01_001_011_011_0000_00
                  │ │   │ │   │  │   │  │  │   │   │   │    └clusivity
@@ -7007,21 +7014,21 @@ Bits (FEATURES): 0_011_1_000_00_000_00_01_001_011_011_0000_00
 ```
 
 **Vector UAT-2:** Section 14.3 Token 7 — "activate" (NOR-NORK, NEG, PERF, ACTIVE, IND, PAST, S=HURA, O=HURA)
-verb=activate(100)
+verb=啟動 'activate' (synthetic: 啟 rank 800, 動 rank 56 → z = 800² + 800 + 56 = 640,856 → 0x110000 + z = 0x1AC758)
 
 ```
 LEMMA:
   bit  31    = 1               Action discriminator
-  bits 30–28 = 010             Aktionsart=ACHIEVEMENT (punctual change of state)
-  bits 27–25 = 010             valency_class=TRANSITIVE
-  bits 24– 0 = 100=0x64        verb_id
+  bits 30–28 = 011             Aktionsart=ACHIEVEMENT (punctual change of state)
+  bits 27–25 = 011             valency_class=TRANSITIVE
+  bits 24– 0 = 0x1AC758        verb_id (synthetic, §5.6.2)
 
   (1  << 31) = 0x80000000
-  | (2 << 28)= 0x20000000   Aktionsart=ACHIEVEMENT(2)
-  | (2 << 25)= 0x04000000   valency=TRANSITIVE(2)
-  | 100      = 0x00000064
+  | (3 << 28)= 0x30000000   Aktionsart=ACHIEVEMENT(3)
+  | (3 << 25)= 0x06000000   valency=TRANSITIVE(3)
+  | 0x1AC758 = 0x001AC758
   ──────────────────────────
-  LEMMA      = 0xA4000064
+  LEMMA      = 0xB61AC758
 
 FEATURES:
   bits 30–28 = 001             system=NOR-NORK(1)
@@ -7039,24 +7046,27 @@ FEATURES:
   ──────────────────────────
   FEATURES   = 0x1800B600
 
-Wire: [LEMMA=0xA4000064][FEATURES=0x1800B600]
+Wire: [LEMMA=0xB61AC758][FEATURES=0x1800B600]
 ```
 
 ### D.3 UET Test Vectors
 
-**Vector UET-1:** Section 14.3 Token 1 — DICT_WORD "temperature" (ERG, SINGULAR, DEF, concept_id=201)
+**Vector UET-1:** Section 14.3 Token 1 — DICT_WORD 溫度 'temperature' (ERG, SINGULAR, DEF), synthetic concept_id
 
 ```
 LEMMA:
   bit  31    = 0             Entity discriminator
   bits 30–25 = 000000        meta_type=DICT_WORD(0)
-  bits 24–0  = 201=0xC9      concept_id
+  bits 24–23 = 00            natural_gender=UNSPECIFIED
+  bits 22–0  = 0x19588F      concept_id: synthetic (≥ 0x110000) → z = 0x8588F = 546,959;
+                             s = isqrt(z) = 739, r = z − s² = 838 ≥ s → (A, B) = (739, 99) = (溫, 度)
 
   (0 << 31)  = 0x00000000
   | (0 << 25)= 0x00000000   meta_type=DICT_WORD
-  | 201      = 0x000000C9   concept_id
+  | (0 << 23)= 0x00000000   natural_gender
+  | 0x19588F = 0x0019588F   concept_id
   ──────────────────────────
-  LEMMA      = 0x000000C9
+  LEMMA      = 0x0019588F
 
 FEATURES:
   bits 31–30 = 00            flow=UNIT
@@ -7072,7 +7082,7 @@ FEATURES:
   ──────────────────────────
   FEATURES   = 0x04440000
 
-Wire: [LEMMA=0x000000C9][FEATURES=0x04440000]
+Wire: [LEMMA=0x0019588F][FEATURES=0x04440000]
 
 Bits (FEATURES): 00_00010_001_0001_0000_00_0000_000000_00
                  ││ │     │   │    │    │  │     │      └reserved
@@ -7085,6 +7095,18 @@ Bits (FEATURES): 00_00010_001_0001_0000_00_0000_000000_00
                  ││ └case=ERG
                  │└(reserved in Entity FEATURES, must be 0)
                  └flow=UNIT
+```
+
+**Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
+
+```
+LEMMA:
+  bits 30–25 = 000000        meta_type=DICT_WORD(0)
+  bits 24–23 = 10            natural_gender=FEMININE (§2.3)
+  bits 22–0  = 0x725B        concept_id = code point of 牛 (< 0x110000, §5.6.1)
+
+  (0b10 << 23) | 0x725B = 0x0100725B
+  LEMMA      = 0x0100725B
 ```
 
 **Vector UET-2:** SYNC token
@@ -7842,6 +7864,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-7 | LITERAL scope and proposal pipeline | §4.4, §13.6.3, §13.6.6 | FIX: §4.4 still allowed LITERAL for "concepts not yet in the dictionary" and §13.6.6 step 4 still required the Compiler to extract a "dictionary proposal", contradicting §13.6.3 (LITERAL only for permanent rigid designators; no proposal pipeline). Both now follow §13.6.3; the §13.6.3 heading no longer names the removed pipeline. |
 | C-8 | Remaining lexical-dictionary mentions aligned | §5.2.3, §13.2.1 K5, §13.5, §15.3.5, §15.4.3, §15.4.4, §15.7, App C, App D.4 | FIX (follow-up of S-1): training head 3, the synthesis pipeline, bootstrap dictionary growth, Axiom K5, roadmap items, the Appendix C bit maps and vector EV-1 (verb_id = U+4F86 來) now refer to Han identifiers for lexical concepts and to the dictionary only for Class A. |
 | S-2 | Aktionsart and valency assigned per use | §2.3, §3.1 | SEMANTICS SHIFT: previously "lexical properties of the verb lemma, not of its use", inferred from VerbNet class membership (§13.6.2, removed in S-1). Now they describe the verb in the sense used and are set by the Frontier Translator per token; the validator cross-checks with FEATURES are unchanged. Why: a Han verb identifier covers a broad concept core whose senses can differ in event structure and argument frame (打 'hit' vs 打電話 'phone'), so a per-character constant would be wrong for some uses (author's decision, r42). |
+| N-5 | BBP-IR lemma fields and formal examples in Han | §14.1, §14.2, §14.3, App D.2, D.3 | NORMATIVE CHANGE: `value` (lexical meta-types) and `verb_lemma` are Han lemmas — one ideograph or a lexicalised two-ideograph word. The §14.3 example now uses 溫度, 系統, 警報, 啟動 with their synthetic identifiers; vectors UAT-1 (給), UAT-2 (啟動) and UET-1 (溫度) are rebuilt and UET-3 (牛, natural_gender=FEMININE) is added. Also FIXES in those vectors: Aktionsart/valency codes now follow §2.3 (UAT-1 used 011 for ACCOMPLISHMENT/DITRANSITIVE, defined as 100; UAT-2 and §14.3 used 010 for ACHIEVEMENT/TRANSITIVE, defined as 011), UAT-1's LEMMA shifts were wrong (3<<28 written as 0x03000000) and its FEATURES sum was 0x380097C0 instead of 0x380096C0. A note in §14 states that lemma labels in illustrative listings elsewhere are glosses. |
 
 ### Changelog (r40 → r41)
 
