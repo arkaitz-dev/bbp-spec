@@ -146,23 +146,23 @@ BBP inherits this property by design. Because every token is a typed structure w
 
 ### 1.4 Semantic Granularity: Synsets, Not Senses
 
-The generative rigidity principle has a direct consequence for dictionary design. Each BBP FEATURES ID maps to an entry in the vocabulary database. The dictionary is bootstrapped from BabelNet, VerbNet, and FrameNet (Phase 1 seed only), grows automatically via the Compiler-driven pipeline during Frontier Translator training, and is governed by an immutable-ID versioning scheme; the full construction, growth, and publication specification is in **§13.6**. The granularity of these entries determines whether the system preserves or destroys the productive polysemy that makes compositional creativity possible.
+The generative rigidity principle has a direct consequence for the design of lexical identifiers. A lexical concept is identified by a Han ideograph or a two-character Han word (§5.6); referential concepts that are not lexical (names, scientific terms, languages) use the dictionary of §13.6. The granularity of these identifiers determines whether the system preserves or destroys the productive polysemy that makes compositional creativity possible.
 
-**Design decision:** BBP FEATURES IDs map to **broad synsets** (clusters of related meanings), not to fine word senses.
+**Design decision:** lexical identifiers denote **broad concept cores** (clusters of related meanings, in the manner of broad synsets), not fine word senses. A single Han character is such a core by nature: 頭 *tóu* covers head, top, beginning and leader.
 
-- The Basque word *buru* means "head", but also "top", "beginning", "leader", "mind", "origin". In the vocabulary database, *buru* receives a single BBP ID that covers this semantic cluster. The specific sense is disambiguated by structural context: *buru* + INESSIVE ("in the head") → mental space; *buru* + GENITIVE-LOCATIVE ("of the head/top") → physical position; *buru* + a governance-domain UAT → leader.
+- The Basque word *buru* means "head", but also "top", "beginning", "leader", "mind", "origin". *buru* maps to a single BBP identifier (頭) that covers this semantic cluster. The specific sense is disambiguated by structural context: *buru* + INESSIVE ("in the head") → mental space; *buru* + GENITIVE-LOCATIVE ("of the head/top") → physical position; *buru* + a governance-domain UAT → leader.
 
 - This mirrors how human cognition works: we do not store separate lexical entries for each sense of "head"; we store a rich prototype and let context select the relevant facet.
 
-- For Frontier Translators (Layer 1), the broad synset is sufficient to produce correct BBP-IR: the structural context (case, surrounding tokens, verb frame) constrains interpretation. For human-facing rendering, the dictionary database stores per-language, per-sense mappings that the Renderer selects based on the BBP structural context.
+- For Frontier Translators (Layer 1), the broad concept core is sufficient to produce correct BBP-IR: the structural context (case, surrounding tokens, verb frame) constrains interpretation. For human-facing rendering, each Renderer keeps per-language, per-sense lexicons that it selects from based on the BBP structural context; these lexicons belong to the Renderer, not to the protocol.
 
 - For the Core Cognitive Engine (Layer 2), broad synsets are essential: they preserve the combinatorial richness that enables the model to discover novel semantic compositions during reasoning. Overly fine sense distinctions would fragment the embedding space and inhibit generalization.
 
-**Two-level resolution:** The vocabulary database maintains both levels: a **synset level** (used by BBP tokens and the Core Engine) and a **sense level** (used by Frontier Renderers for target-language generation). The BBP binary stream operates exclusively at the synset level.
+**Two-level resolution:** there are two levels: a **concept-core level** (the lexical identifier, used by BBP tokens and the Core Engine) and a **sense level** (used by Frontier Renderers for target-language generation). The BBP binary stream operates exclusively at the concept-core level.
 
 **Residual lexical ambiguity (by design).** Broad synsets preserve a degree of lexical ambiguity by design. This ambiguity is constrained — the structural context (case, surrounding tokens, verb frame) reduces the space of possible interpretations from hundreds to typically 2-3. The Core Engine is expected to learn these contextual disambiguation patterns during training. The remaining ambiguity is comparable to the polysemy that human speakers routinely resolve and is a feature, not a defect, of the representational design.
 
-**Training-time sense annotation.** During corpus generation (Phase 2, §15.4), the Teacher LLM annotates each token with both the synset ID (which goes into the binary stream) and the intended sense ID (which goes into a parallel training signal). The Core Engine is trained with a multi-task objective: predict-next-token on the BBP stream *and* classify the intended sense from the structural context. The sense classifier is discarded at inference time, but its gradient during training forces the model to develop internal representations that distinguish senses — analogous to auxiliary training objectives in NLP (e.g., next-sentence prediction in BERT). Additionally, the BBP-IR produced by Frontier Translators MAY include an optional `sense_distribution` field for broad synsets, providing a confidence distribution over constituent senses (e.g., `{ "synset": "buru", "sense_distribution": { "head_physical": 0.1, "mind": 0.8, "leader": 0.05, "origin": 0.05 } }`). The Compiler discards this distribution (the binary stream uses the broad synset), but it is available as a richer training signal during corpus construction.
+**Training-time sense annotation.** During corpus generation (Phase 2, §15.4), the Teacher LLM annotates each token with both the lexical identifier (which goes into the binary stream) and the intended sense ID (which goes into a parallel training signal). The Core Engine is trained with a multi-task objective: predict-next-token on the BBP stream *and* classify the intended sense from the structural context. The sense classifier is discarded at inference time, but its gradient during training forces the model to develop internal representations that distinguish senses — analogous to auxiliary training objectives in NLP (e.g., next-sentence prediction in BERT). Additionally, the BBP-IR produced by Frontier Translators MAY include an optional `sense_distribution` field for broad synsets, providing a confidence distribution over constituent senses (e.g., `{ "value": "頭", "sense_distribution": { "head_physical": 0.1, "mind": 0.8, "leader": 0.05, "origin": 0.05 } }`). The Compiler discards this distribution (the binary stream uses the broad concept core), but it is available as a richer training signal during corpus construction.
 
 ### 1.5 Scope and Deliberate Omissions
 
@@ -227,7 +227,7 @@ These are not limitations of the Frontier LLM or the Renderer — they are archi
 Sign languages (ASL, BSL, LSE, and approximately 300 others) use the physical signing space to encode grammatical relations, coreference, and semantic content simultaneously and spatially. A referent established in the left signing space remains there throughout the discourse; verbs move through space to encode agreement simultaneously with their argument structure. This multi-dimensional, simultaneous organization is structurally incompatible with BBP's linear token stream. A Frontier Translator can encode the *propositional content* of a signed utterance — what is asserted — but the spatial-grammatical structure is lost without residual. BBP does not claim coverage of signed language grammar.
 
 **C2. Lexical acuity at inference time.**
-The Core Engine operates over LEMMA IDs in a fixed dictionary. It can combine existing LEMMA IDs in novel compositional structures (see §1.10), but it cannot coin new atomic LEMMA IDs during inference. A genuinely new concept — one that cannot be decomposed into existing dictionary entries — requires the full pipeline: Frontier LLM annotation → dictionary update → Compiler update → potential retraining signal. This is not a defect; it is a property of any closed-vocabulary system. The boundary between "novel composition" and "genuinely new atomic concept" is itself an open question at the intersection of linguistics and philosophy of mind.
+The Core Engine operates over a fixed identifier space: Han code points, synthetic two-character words over a frozen rank table (§5.6), and the Class A dictionary (§13.6). It can combine existing identifiers in novel compositional structures (see §1.10), but it cannot coin new atomic identifiers during inference. A genuinely new concept — one that cannot be expressed by composing existing ideographs and words — requires either a Unicode extension adopted by a specification revision or, for named entities and domain terms, the Class A dictionary pipeline (§13.6). This is not a defect; it is a property of any closed-vocabulary system. The boundary between "novel composition" and "genuinely new atomic concept" is itself an open question at the intersection of linguistics and philosophy of mind.
 
 **C3. The ontological commitment of the universal dictionary.**
 Any universal dictionary is a theory of the world: a set of decisions about which distinctions are conceptually primitive and which are derived. Quine's argument for the indeterminacy of radical translation implies that no such ontology is uniquely correct. Two Frontier Translators applying different dictionary granularity policies to the same input will produce semantically inequivalent streams without either being wrong. BBP's broad-synset approach (§1.4) mitigates this by deferring fine-grained disambiguation to structural context — but the residual ontological commitment is irreducible. It is relocated from the token format to the dictionary construction methodology, where it can at least be made explicit and versioned. The methodology by which this commitment is operationalised — bootstrap sources, promotion criteria, bias audit requirements, and publication cycle — is specified in **§13.6**.
@@ -931,7 +931,7 @@ padding_bytes  = bytes_to_read - valid_bytes   (all must be 0x00)
 
 Token indexing counts only logical tokens (opening and closing tokens), not the raw byte chunks.
 
-**Encoder rule.** Encoders MUST NOT use LITERAL blocks for concepts that have a dictionary entry. LITERAL blocks are reserved for: (a) raw strings for concepts not yet in the dictionary; (b) numeric values exceeding the 32-bit FEATURES range (§10.2). Use DICT_WORD, NAME_*, SCI_*, or other referential meta-types with concept_id for all concepts with dictionary entries.
+**Encoder rule.** Encoders MUST NOT use LITERAL blocks for concepts expressible by a lexical identifier (§5.6) or a dictionary entry (§13.6). LITERAL blocks are reserved for: (a) permanent rigid designators (§13.6.3); (b) numeric values exceeding the 32-bit FEATURES range (§10.2); (c) the other uses defined by their sections (code literals, Extended References, EV_OTHER_LITERAL).
 
 ### 4.5 Case Field (bits 25–29)
 
@@ -2459,7 +2459,7 @@ Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
 
 **Emission order (normative):** Within the DOC_START block, the order of initial CONTROL tokens MUST be: (1) PROFILE, (2) ONTOLOGY_VERSION, (3) NCBI_TAXONOMY_VERSION (if stream contains LIVING_ENTITY tokens), (4) STATE_CHECKPOINT (if Seekable). Other document-level metadata tokens (REGISTER, etc.) follow.
 
-**ONTOLOGY_VERSION** declares the version of the vocabulary ontology (dictionary ID mappings) used by the encoder that produced this stream. Decoders use this to determine compatibility and apply migration mappings when needed.
+**ONTOLOGY_VERSION** declares the version of the vocabulary ontology (dictionary ID mappings of the Class A meta-types, §13.6) used by the encoder that produced this stream. Decoders use this to determine compatibility and apply migration mappings when needed. Lexical identifiers (§5.6) and Class C registries are immutable by construction and are never subject to migration mappings; their tables are those of the specification revision.
 
 #### ONTOLOGY_VERSION Payload Encoding
 
@@ -3359,7 +3359,7 @@ The decomposition is part of the Teacher LLM's task, not the protocol's.
 
 ### 12.5 Arabic Root System
 
-The triconsonantal root system (k-t-b → kataba, kitāb, kātib) is a lexical property. Related words share adjacent dictionary IDs in the BBP vocabulary database, enabling semantic clustering, but the root relationship is not encoded in the 64-bit token. It lives in the dictionary metadata.
+The triconsonantal root system (k-t-b → kataba, kitāb, kātib) is a lexical property of Arabic. BBP identifiers do not encode it: each derived word maps to the Han identifier of its concept (§5.6), so kitāb 'book' and kātib 'writer' receive unrelated identifiers. The root relationship is a source-language fact that the Frontier Translator uses to choose identifiers and the Renderer uses to produce Arabic forms; it is not part of the stream.
 
 ### 12.6 Arabic Dual Number
 
@@ -4048,10 +4048,10 @@ K5 (LITERAL-NO-DICT): Encoders MUST NOT emit a LITERAL block for a concept
 
 ### 13.3 Compiler — BBP-IR to Binary
 
-Takes validated BBP-IR JSON, looks up IDs in vocabulary database, maps labels to bits, outputs binary stream. Zero ambiguity. The Compiler:
+Takes validated BBP-IR JSON, computes lexical identifiers (§5.6), looks up Class C registries (§5.5) and Class A dictionary IDs (§13.6), maps labels to bits, outputs binary stream. Zero ambiguity. The Compiler:
 
 1. Receives validated IR from the Axiomatic Validator.
-2. Resolves `value` strings to dictionary IDs .
+2. Resolves `value` strings to identifiers: Han strings by §5.6, registry names by §5.5, other referential values by the §13.6 dictionary.
 3. Maps morphological labels to bit values.
 4. Emits 64-bit tokens in big-endian order.
 5. Handles LITERAL block padding.
@@ -4116,7 +4116,9 @@ Where L_consistency encodes cross-head constraints derived from the Axiomatic Va
 
 ### 13.6 Dictionary Strategy — Bootstrap, Growth, and Publication
 
-The BBP dictionary — the mapping from `concept_id` (25b) and `verb_id` (25b) to canonical semantic entries — is the most critical dependency of the entire system. This section specifies how the dictionary is constructed, how it grows automatically, and how it is published and versioned. It supersedes the informal reference to "vocabulary database" in §13.3.
+**Scope (r42).** This section applies only to the Class A meta-types — NAME_*, SCI_* except LIVING_ENTITY, and LANG_* (§5.0). Lexical meta-types and verb_id use computed Han identifiers (§5.6) and Class C meta-types use frozen registries (§5.5); neither has dictionary entries, Compiler entry creation, seeding or dictionary releases.
+
+The BBP dictionary — the mapping from the concept_id of Class A meta-types to canonical semantic entries — is a critical dependency of the system. This section specifies how the dictionary is constructed, how it grows automatically, and how it is published and versioned. It supersedes the informal reference to "vocabulary database" in §13.3.
 
 #### 13.6.1 Design Invariants
 
@@ -4131,13 +4133,11 @@ The rationale for permanent IDs is architectural, not merely pragmatic: BBP stre
 
 #### 13.6.2 Phase 1 — Bootstrapping from Existing NLP Resources
 
-The v1.0 dictionary seed is compiled from three established, openly licensed lexical-semantic resources:
+The v1.0 dictionary seed is compiled from an established, openly licensed lexical-semantic resource:
 
 | Resource | Coverage | Role in BBP seed |
 |---|---|---|
-| **BabelNet** | 500+ languages, 20M+ synsets, integrates WordNet + Wikipedia | Primary source for nominal concepts (DICT_WORD, NAME_* meta-types). Provides cross-linguistic anchorage. |
-| **VerbNet** | ~8,000 English verbs with syntactic alternations | Source for `verb_id` inventory. Aktionsart and `valency_class` inferred from VerbNet verb class membership. |
-| **FrameNet** | ~1,200 semantic frames with argument roles | Cross-validates verb frame structure against UAT case system. Flags mismatches for human review. |
+| **BabelNet** | 500+ languages, 20M+ synsets, integrates WordNet + Wikipedia | Primary source for named entities and domain terms (NAME_*, SCI_* meta-types). Provides cross-linguistic anchorage. |
 
 **ID assignment order.** Within each meta-type partition, IDs are assigned sequentially in descending order of cross-linguistic frequency. The proxy metric is frequency rank in the Universal Dependencies treebank collection for verbal and abstract entries, and cross-linguistic occurrence frequency for nominal entries. Lower IDs are thus the most universally frequent concepts.
 
@@ -4149,7 +4149,7 @@ The v1.0 dictionary seed is compiled from three established, openly licensed lex
 
 **Scope of seed resources (normative).** BabelNet, VerbNet, and FrameNet are exclusively the Phase 1 seed. They do not constitute the primary source of the production dictionary. The dominant dictionary growth mechanism after Phase 1 is the Compiler-driven entry creation described in §13.6.3, which operates mechanically during Frontier Translator training cycles without reference to any external resource. Implementers MUST NOT treat the absence of a BabelNet/VerbNet/FrameNet entry as evidence that a concept is absent from the BBP dictionary.
 
-#### 13.6.3 Phase 2 — Automatic Growth via Compiler and Dictionary Proposal Pipeline
+#### 13.6.3 Phase 2 — Automatic Growth via Compiler
 
 **The role of LITERAL.** `LITERAL` blocks are exclusively for **permanent rigid designators**: brand names, product identifiers, model numbers, technical identifiers, proper names of concrete entities (e.g., "Raid", "Boeing", "747", "iPhone"). These are not generalisable concepts and MUST NOT receive dictionary entries. The decision of whether a token is a lemma or a LITERAL is made by the **Teacher LLM** when generating BBP-IR training examples. The Frontier LLM learns this distinction through supervised training and correction. `LITERAL` is not a transitional state: it does not represent concepts awaiting promotion. Concepts that belong in the dictionary are lemmas from the moment the Teacher LLM identifies them as such.
 
@@ -4263,11 +4263,13 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 **Frontier Translator decision hierarchy — NL→BBP direction (normative).** When mapping a source-language lexeme or phrase to BBP, the Frontier Translator MUST apply the following priority order:
 
 ```
-1. DICTIONARY LOOKUP
-   Does the lexeme have a direct entry in the BBP dictionary?
-   YES → emit the corresponding meta-type token (DICT_WORD, NAME_*, SCI_*, etc.)
-        with concept_id from the dictionary.
-   NO  → proceed to step 2.
+1. DIRECT IDENTIFIER
+   Lexical concept → emit the lexical token (DICT_WORD, ADJECTIVE, Action Token, …)
+        with its Han identifier (§5.6): one ideograph, or a synthetic if the
+        lexeme is a lexicalised two-character word.
+   Named entity, scientific term or language → emit the Class A token with the
+        concept_id from the dictionary, if it has an entry.
+   Neither → proceed to step 2.
 
 2. LEXICALIZATION INDEX LOOKUP
    Does the lexeme appear in the lexicalization index for the source language?
@@ -4284,12 +4286,13 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 
 4. LITERAL BLOCK + DISAMBIGUATION
    Emit a LITERAL block containing the raw string, paired with a DISAMBIGUATION
-   token. The Compiler MUST extract this as a dictionary proposal (§13.6.3).
+   token. A LITERAL that is not a rigid designator is recorded in the Unknown
+   Primitive Incident Log (§13.6.3).
    LITERAL blocks in the production stream MUST be minimized; a high
    out-of-dictionary rate on the evaluation set is a failure metric (§15.9).
 ```
 
-**Normative constraint.** Steps 1–3 MUST be attempted in order. A Frontier Translator that emits a LITERAL block for a concept with a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
+**Normative constraint.** Steps 1–3 MUST be attempted in order. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
 
 **Publication cadence.** The lexicalization index is versioned and published on the same quarterly schedule as the dictionary. The `ONTOLOGY_VERSION` field in DOC_START covers both the dictionary and the lexicalization index version.
 
@@ -4711,9 +4714,8 @@ The Silver Set supplements the Gold Set with breadth. It consists of 50,000+ sen
 
 #### 15.3.3 Vocabulary Infrastructure
 
-- [ ] Design vocabulary database schema (SQLite). Two-level resolution: synset level (broad, used by BBP tokens) and sense level (fine, used by Renderer). See Section 1.4.
-- [ ] Populate initial vocabulary: map WordNet synsets → BBP FEATURES IDs for meta-types DICT_WORD, ADJECTIVE, ADVERB, PRONOUN. Target: 3,000 synsets covering 95% of general-purpose vocabulary.
-- [ ] Populate verb root registry: map WordNet verb synsets → BBP verb root IDs (14-bit space). Target: 2,000 verb roots including all light verbs (IDs 0x0001–0x000F).
+- [ ] Design the Class A dictionary schema (SQLite) for NAME_*, SCI_* and LANG_* (§13.6), and the Renderer sense lexicons (Section 1.4).
+- [ ] Implement lexical identifier encoding and decoding (§5.6) against `tables/han-rank-v1.txt` (Appendix K), including the Valid Han List check and Szudzik pairing.
 - [ ] Create BBP Language Registry: sequential numeric IDs (0-4095) mapped to ISO 639-3 codes, sorted by speaker count.
 
 #### 15.3.4 Validation Milestone
@@ -4726,7 +4728,7 @@ The Silver Set supplements the Gold Set with breadth. It consists of 50,000+ sen
 
 Before committing to a multilingual corpus, the pipeline MUST be validated end-to-end in a single language. English is the mandated bootstrap language for v1.0, for three reasons: (1) the seed dictionary resources (BabelNet/VerbNet/FrameNet) have strongest coverage for English; (2) current world-class Teacher LLMs operate with highest precision in English; (3) English corpus availability is effectively unbounded.
 
-**Canonical lemma language.** During the bootstrap phase, all dictionary lemmas use English as the canonical form. The Compiler looks up lemmas by their English string + meta-type pair. This does not constrain later multilingual expansion: canonical lemma strings are internal identifiers, not part of the binary stream.
+**Canonical lemma form.** Lexical lemmas are Han ideographs or two-character Han words in traditional script, from the bootstrap phase onward (§5.6). The bootstrap language (English) is the language of the training text, not of the lemma labels: the Frontier Translator maps English lexemes directly to Han identifiers.
 
 **Bootstrap Frontier Translator.** The first Frontier Translator trained is a monolingual English ↔ BBP-IR model. It is supervised exclusively by a world-class Teacher LLM operating on English input. Bilingual and multilingual Frontier Translators are introduced in Phase 4 (§15.6).
 
@@ -7834,6 +7836,8 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | N-2 | §6.7 Bound Modifier Tokens and §8.5 Extended Reference restored | §6.7 (restored), §8.5 (restored), §3.8, §14.2, App D.4 | NORMATIVE CHANGE (restoration): both sections were cited throughout (§1.6, §3.6, §5.1, §5.4, §12, §13.2.1, glossary, App B) but missing. They are rebuilt from the normative text already present (§1.6, §3.8, §5.4 rules 9–10, §14.2 Compiler mapping, Axioms B7–B11, C5, H_EXT3, App D.5, glossary). New content, required to make the restored text complete: the EVIDENTIAL token layout (value in FEATURES bits 5–2; LITERAL block for EV_OTHER_LITERAL with the value on the END token), the rule that the EVIDENTIAL bound modifier and the UAT's bits 5–2 carry the same value (validator rule V-EV-MATCH; the double encoding is kept by decision of the author), and the fine-aspect token as a TEMPORAL token with an ASPECT_FINE concept_id. Vector EV-1 (D.4) now uses the defined layout (FEATURES 0x0000001C) and its UAT carries the matching evidential bits. |
 | N-3 | Frozen Han rank table and provenance | App K (new), `tables/han-rank-v1.txt`, `tools/han-rank/` | NEW (normative artefact): the rank table used by synthetic lexical IDs — the 5,413 Unihan T1 ideographs ordered by descending character frequency in a script-filtered zhwiki dump — is added to the repository with its SHA-256, the scripts that reproduce it, the input checksums, the measured coverage and stability, licence notices and the deferred items. |
 | N-4 | Lexical identifiers: Han code points and synthetic words | §2.3, §5.0, §5.6 (new) | NORMATIVE CHANGE: the concept_id of DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER and the verb_id of Action Tokens are no longer dictionary indices. A value below 0x110000 is the Unicode code point of an ideograph in the Valid Han List (11 unified blocks, 12 compatibility-block unified ideographs, U+3007); a value at or above 0x110000 is a synthetic two-character word, Szudzik pairing of the two characters' ranks in the frozen table of Appendix K (23-bit field: ranks ≤ 2,696; 25-bit field: ranks ≤ 5,412). These meta-types move from Class A to Class C. A synthetic is emitted only when the two characters are meant as one lexicalised word (a semantic decision of the Frontier Translator). |
+| S-1 | English canonical lemmas and the lexical dictionary replaced | §1.4, §1.5.1 C2, §4.4, §11.3, §12.5, §13.3, §13.6, §15.3.3, §15.3.5 | SEMANTICS SHIFT: previously every lexical lemma was an English string mapped by a growing dictionary (BabelNet/VerbNet/FrameNet seed, Compiler entry creation, quarterly releases). Now lexical identifiers are computed from Han ideographs (§5.6) and §13.6 is restricted to Class A meta-types (NAME_*, SCI_*, LANG_*). §1.4 reframes broad synsets as broad concept cores (頭 for *buru*); §15.3.5 keeps English as bootstrap training language but not as lemma language; ONTOLOGY_VERSION and migration tables no longer apply to lexical or Class C identifiers; §12.5 no longer assumes deliberately adjacent IDs for Arabic roots. Why: a closed, standard identifier space removes the open lexical choice and the dictionary synchronisation that made the Frontier Translator the system's weakest point (author's decision, r42). |
+| C-7 | LITERAL scope and proposal pipeline | §4.4, §13.6.3, §13.6.6 | FIX: §4.4 still allowed LITERAL for "concepts not yet in the dictionary" and §13.6.6 step 4 still required the Compiler to extract a "dictionary proposal", contradicting §13.6.3 (LITERAL only for permanent rigid designators; no proposal pipeline). Both now follow §13.6.3; the §13.6.3 heading no longer names the removed pipeline. |
 
 ### Changelog (r40 → r41)
 
