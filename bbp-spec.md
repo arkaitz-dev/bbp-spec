@@ -1411,7 +1411,7 @@ ADJECTIVE(INVASIVE)              — taxon is ecologically invasive outside its
                                    native range. Does not imply any vital status.
 ```
 
-These are standard ADJECTIVE dictionary entries (concept_id in the 23-bit space for ADJECTIVE). No bit-layout changes are required.
+These are standard ADJECTIVE lexical identifiers (§5.6; 23-bit field for ADJECTIVE). No bit-layout changes are required.
 
 **Example** (northern white rhinoceros):
 
@@ -4041,9 +4041,11 @@ K4 (LITERAL-GRAMMAR): The FEATURES field of the LITERAL closing token
     value inconsistent with the meta-type’s grammatical layout)
 
 K5 (LITERAL-NO-DICT): Encoders MUST NOT emit a LITERAL block for a concept
-    that has a dictionary entry. A LITERAL block whose raw UTF-8 content
-    exactly matches a dictionary entry is a non-conformance indicator.
-    SEVERITY: MAJOR (warning; auto-correct: replace with dictionary token)
+    that has a lexical identifier (§5.6) or a dictionary entry. A LITERAL
+    block whose raw UTF-8 content is one or two listed Han ideographs, or
+    exactly matches a dictionary entry, is a non-conformance indicator.
+    SEVERITY: MAJOR (warning; auto-correct: replace with the lexical or
+    dictionary token)
 ```
 
 ### 13.3 Compiler — BBP-IR to Binary
@@ -4097,7 +4099,7 @@ Fine-tuned small model (BERT-base, T5-small) with multi-head BBP output:
 
 - Head 1: Action Token or Entity Token? (1 bit — LEMMA bit 31)
 - Head 2: Meta-type for Entity / Aktionsart+valency for Action (6-bit, 64 classes each)
-- Head 3: Concept/verb ID (25-bit dictionary index)
+- Head 3: Concept/verb ID (23- or 25-bit identifier: Han code point or synthetic §5.6, registry index §5.5, or dictionary index §13.6, by class)
 - Head 4: Case (5-bit, 32 classes)
 - Head 5: TAM block (Action FEATURES composite)
 - Head 6: Grammar fields (Entity FEATURES composite: number, determiner, classifier, animacy, noun_class, register)
@@ -4741,7 +4743,7 @@ Before committing to a multilingual corpus, the pipeline MUST be validated end-t
 | 3 | Paragraphs, discourse-level coherence, abstract concepts | DOC_START/END structure, cross-sentence reference |
 | 4 | Full documents, technical and domain-specific text | Dictionary coverage saturation, LITERAL rate stabilisation |
 
-**Dictionary growth during bootstrap.** The Compiler creates dictionary entries mechanically as new lemmas appear in Teacher-generated BBP-IR (§13.6.3). The dictionary grows in parallel with Frontier Translator training: no pre-built dictionary is required before training begins. The LITERAL rate in Teacher-generated output (excluding permanent rigid designators) is the primary indicator of dictionary maturity: it should approach zero by end of Stage 4.
+**Dictionary growth during bootstrap.** Lexical identifiers need no growth: they are computed (§5.6). For Class A meta-types (NAME_*, SCI_*, LANG_*), the Compiler creates dictionary entries mechanically as new values appear in Teacher-generated BBP-IR (§13.6.3); that dictionary grows in parallel with Frontier Translator training. The LITERAL rate in Teacher-generated output (excluding permanent rigid designators) is the primary indicator of coverage: it should approach zero by end of Stage 4.
 
 ### 15.4 Phase 2 — Universal Teacher and Corpus Generation (Months 3-8)
 
@@ -4995,9 +4997,9 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 ┌──────────────────────────────────────────────────────────┐
 │ Step 1 — Combinatorial generation (deterministic)         │
 │                                                           │
-│ For each lemma in the dictionary, enumerate all           │
-│ grammatically valid (lemma, feature-configuration) pairs  │
-│ based on dictionary constraints.                          │
+│ For each lemma (Han identifier §5.6 or Class A entry),    │
+│ enumerate all grammatically valid (lemma,                 │
+│ feature-configuration) pairs.                             │
 │   e.g. RAIN → NOR system only, not NOR-NORK              │
 │         TABLE → INESSIVE case valid; verb system invalid  │
 │ Output: inventory of (lemma, config) pairs,               │
@@ -5050,7 +5052,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 
 **Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator + cross-verification step and are tagged with provenance (`origin: analysis`) in the corpus metadata. The validated proportion from the synthesis pipeline serves as the quality anchor.
 
-- [ ] Implement combinatorial pair generator: for each dictionary entry, enumerate valid feature configurations per grammatical category (verb: system × aspect × voice × mood × tense × person; noun: case × number × determiner × classifier × animacy × noun_class × register).
+- [ ] Implement combinatorial pair generator: for each lemma (Han identifier or Class A dictionary entry), enumerate valid feature configurations per grammatical category (verb: system × aspect × voice × mood × tense × person; noun: case × number × determiner × classifier × animacy × noun_class × register).
 - [ ] Implement LLM contextualization batch system. Prompt templates per language per feature configuration. Target: 10 distinct sentence contexts per (lemma, config) pair for frequent lemmas; 3 for rare lemmas.
 - [ ] Implement cross-verification: second-pass LLM prompt confirms configuration is exhibited. Discard pairs with verification failure rate > 20% — these indicate an underspecified or ambiguous prompt template requiring revision.
 - [ ] Run supplementary analysis pipeline for idiomatic / discourse-level coverage. Tag all pairs with `origin: synthesis` or `origin: analysis`.
@@ -5411,7 +5413,7 @@ The Universal Teacher (world-class LLM) was used to generate the corpus but is t
 - [x] ~~v1.1: Add antipassive and applicative voice.~~ **Resolved in r16:** VOICE_EXT native verb feature field (§3.5).
 - [x] ~~v1.1: Add stream version header for forward compatibility.~~ **Resolved in r16:** Protocol version in DOC_START Deklinabidea (§11.3).
 - [ ] v1.2+: Meta-cognitive primitives for Core Engine reasoning (HYPOTHESIS, RETRACTION, INFERENCE_STEP) based on research findings from Phase 3.
-- [ ] Ongoing: Maintain the BBP specification, vocabulary database, Language Registry, and Axiomatic Validator axiom set as living documents with semantic versioning.
+- [ ] Ongoing: Maintain the BBP specification, the Class A dictionary, the Han rank table (append-only, Appendix K), Language Registry, and Axiomatic Validator axiom set as living documents with semantic versioning.
 
 ### 15.8 Success Criteria
 
@@ -6882,7 +6884,7 @@ LEMMA (bits 63–32):
                                           ACCOMPLISHMENT | SEMELFACTIVE | CAUSATIVE_BASE
   Bits 59–57  : Valency class      (3b)  INTRANS_UNACCUSATIVE | INTRANS_UNERGATIVE |
                                           TRANSITIVE | DITRANSITIVE | COPULATIVE | AMBITRANSITIVE
-  Bits 56–32  : Verb ID            (25b) Dictionary index
+  Bits 56–32  : Verb ID            (25b) Han identifier (§5.6)
 
 FEATURES (bits 31–0):
   Bit  31     : (reserved, must be 0 for Action Tokens)
@@ -6906,10 +6908,10 @@ FEATURES (bits 31–0):
 LEMMA (bits 63–32):
   Bit  63     : 0 (Entity discriminator)
   Bits 62–57  : Meta-type          (6b)  see §5.1 meta-type catalog
-  Bits 56–32  : Concept ID         (25b) Dictionary index
+  Bits 56–32  : Concept ID         (25b) by class (§5.0): Han identifier §5.6, registry §5.5, layout, or dictionary §13.6
                 — OR, for DICT_WORD, NAME_PERSON, PRONOUN, ADJECTIVE (§2.3) —
   Bits 56–55  : Natural gender     (2b)  UNSPECIFIED | MASCULINE | FEMININE | NEUTER
-  Bits 54–32  : Concept ID         (23b) Dictionary index
+  Bits 54–32  : Concept ID         (23b) Han identifier (§5.6); NAME_PERSON: dictionary (§13.6)
 
 FEATURES (bits 31–0):
   Bits 31–30  : Flow control       (2b)  UNIT | START | END | LITERAL
@@ -7138,7 +7140,7 @@ Token 0: EVIDENTIAL Entity Token
   Wire: [LEMMA=0x6A000000][FEATURES=0x0000001C]
 
 Token 1: Action Token "gel" (come), NOR, PAST, PERF, ACTIVE, IND, S=HURA(3)
-  (verb_id depends on dictionary entry for "gel")
+  verb_id = 0x4F86 (來 'come', §5.6)
   LEMMA = (1<<31) | (ACTIVITY<<28) | (INTRANS_UNACCUSATIVE<<25) | verb_id
   FEATURES = (0b000<<28)|(0b01<<15)|(0b011<<12)|(0x7<<2)|...  [system=NOR (bits 30–28), tense=PAST (bits 16–15), subj=HURA (bits 14–12), evidential=0x7 matching Token 0 (§6.7.2, V-EV-MATCH)]
   → [verb-specific; depends on gel's dictionary ID and full TAM]
