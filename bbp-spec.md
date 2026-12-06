@@ -4212,7 +4212,7 @@ Decodes binary back to text. Target error rate: < 5% (weighted). Tests MUST incl
 - Aspect-only encoding (Mandarin sentences).
 - Fine aspect encoding (Mandarin 过, Russian за-).
 - Evidentiality encoding (Turkish -mış vs -dı).
-- Ditransitive EXTENDED mode.
+- Ditransitive encoding (Indirect person field, §3.7).
 - Literal blocks with non-ASCII UTF-8.
 - Negation scope distinctions.
 - Cataphoric PLACEHOLDER resolution.
@@ -4437,7 +4437,8 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
    token. A LITERAL that is not a rigid designator is recorded in the Unknown
    Primitive Incident Log (§13.6.3).
    LITERAL blocks in the production stream MUST be minimized; a high
-   out-of-dictionary rate on the evaluation set is a failure metric (§15.9).
+   unknown-primitive rate (LITERAL blocks that are not rigid designators) on the
+   evaluation set is a failure metric (§15.9).
 ```
 
 **Normative constraint.** Steps 1–3 MUST be attempted in order. A Frontier Translator that emits a LITERAL block for a concept with a lexical identifier or a dictionary entry is non-conformant. A Frontier Translator that emits DICT_WORD when a richer compositional representation exists is suboptimal but not CRITICAL — however, training MUST incentivize the compositional form where it exists.
@@ -4534,7 +4535,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
 }
 ```
 
-**Compiler mapping for NOR-NORI-NORK:** The Compiler maps `arguments` to the pair table. If `object` is not HURA or HAIEK, uses index 14 (EXTENDED).
+**Compiler mapping for NOR-NORI-NORK:** The Compiler maps `subject`, `object` and `indirect_object` to the three independent person fields of the Action FEATURES (§3.7).
 
 **Compiler mapping for bound_modifiers:** If `evidential` is non-null, the Compiler sets bits 5–2 of the Action Token to its value and emits an EVIDENTIAL Entity Token carrying the same value immediately before the Action Token (§6.7.2). If `fine_aspect` is non-null, the Compiler emits a TEMPORAL ASPECT_FINE Entity Token immediately before the EVIDENTIAL (or before the Action Token if no EVIDENTIAL).
 
@@ -4548,7 +4549,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
 [
   {
     "type": "ENTITY", "meta_type": "MATH_EXPRESSION",
-    "value": "condition", "flow": "START"
+    "flow": "START"
   },
   {
     "type": "ENTITY", "meta_type": "DICT_WORD", "value": "溫度",
@@ -4565,7 +4566,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
   },
   {
     "type": "ENTITY", "meta_type": "MATH_EXPRESSION",
-    "value": "condition", "flow": "END",
+    "flow": "END",
     "declension": { "case": "MOT", "number": "SINGULAR", "determiner": "NONE" }
   },
   {
@@ -4701,7 +4702,7 @@ The initial corpus spans seven languages selected to maximize coverage of BBP's 
 | **Turkish** | Obligatory evidentiality (*-mış* vs *-dı*), rich agglutination, causative/passive/middle voice chains, aorist habitual aspect, SOV order | Wikipedia TR, UD BOUN, OpenSubtitles TR, TDD corpora |
 | **Mandarin Chinese** | Tenseless encoding (tense always PRESENT), aspect as primary verbal axis, fine aspect particles (了/过/着/起来 → ASPECT_FINE), serial verb constructions, classifier system, topic-comment tendencies | Wikipedia ZH, UD Chinese-GSD, OpenSubtitles ZH, news corpora |
 | **Japanese** | Topic-comment (は → TOPICAL), explicit case particles (が/を/に → ABS-ERG/ABS/DAT), honorific register levels, causative-passive compounds, SOV order | Wikipedia JA, UD GSD, OpenSubtitles JA, NHK corpora |
-| **Arabic** | Obligatory dual number, perfective/imperfective as primary verbal axis, triconsonantal root system (dictionary validation), VSO/SVO flexibility, broken plural patterns | Wikipedia AR, UD PADT, OpenSubtitles AR, Al Jazeera corpora |
+| **Arabic** | Obligatory dual number, perfective/imperfective as primary verbal axis, triconsonantal root system (root-to-identifier mapping by the Frontier Translator, §12.5), VSO/SVO flexibility, broken plural patterns | Wikipedia AR, UD PADT, OpenSubtitles AR, Al Jazeera corpora |
 | **English** | Baseline nominative-accusative → ergative mapping validation, passive voice frequency, phrasal verbs, complex noun phrases, relative clause nesting, the world's largest available corpus for volume | Wikipedia EN, UD EWT, OpenSubtitles EN, BNC, news corpora |
 
 **Feature coverage matrix:**
@@ -4750,7 +4751,7 @@ No single language covers every feature. The seven together cover all defined BB
 
 #### 15.3.0 Conformance Test Suite — Minimum Feature Coverage
 
-Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 12 features for all 7 typological core languages (Section 15.2). Each feature MUST have a minimum of 2 test cases per language.
+Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 11 features for all 7 typological core languages (Section 15.2). Each feature MUST have a minimum of 2 test cases per language.
 
 | # | Feature | Key sections | Minimum per language | Languages where obligatory |
 |---|---------|-------------|---------------------|---------------------------|
@@ -4762,11 +4763,11 @@ Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtu
 | 4 | Ditransitive (Indirect person field) | §3.7 | 2 | ES, EU, TR, JA, AR, EN |
 | 5 | Local coreference (REFERENCE backpointer) | §8.1–8.2 | 2 | All 7 |
 | 6 | Subordination (one embedded clause minimum) | §7.2 | 2 | All 7 |
-| 7 | Numbers (inline + LITERAL block) | §10.1–10.2 | 2 | All 7 |
+| 7 | Numbers (inline value tokens + NUM_BLOCK / NUM_COMPLEX blocks) | §10.1–10.2 | 2 | All 7 |
 | 8 | Proper names (LITERAL block + coreference) | §4.3, §8.1 | 2 | All 7 |
-| 10 | Evidentiality (EVIDENTIAL native verb feature field) | §3.8 | 2 | TR (mandatory), others optional |
-| 11 | Fine aspect (TEMPORAL ASPECT_FINE) | §6.7.3 | 2 | ZH (mandatory), others optional |
-| 12 | TOPICAL case | §4.5 (0x11), §12.3 | 2 | JA (mandatory), others optional |
+| 9 | Evidentiality (EVIDENTIAL native verb feature field) | §3.8 | 2 | TR (mandatory), others optional |
+| 10 | Fine aspect (TEMPORAL ASPECT_FINE) | §6.7.3 | 2 | ZH (mandatory), others optional |
+| 11 | TOPICAL case | §4.5 (0x11), §12.3 | 2 | JA (mandatory), others optional |
 
 **CTS directory structure:**
 
@@ -4811,7 +4812,7 @@ cts/
 
 **CTS runner requirements:** The reference CTS runner MUST: (1) parse `.bbpir` files, (2) validate against the Axiomatic Validator, (3) compile to binary via the reference Compiler, (4) compare byte-for-byte against `.bbpb` golden files, (5) report per-feature, per-language pass/fail and aggregate metrics.
 
-**Gating rule (normative):** v1.0-final MUST NOT be declared until CTS Sprint 1 passes on the reference implementation. The minimum fixture count is computed as: `total = Σ(min_cases_per_feature) × #languages`. With the current matrix (12 features × 7 languages × 2 cases each, except TAM which requires 4), this yields `(11 × 2 + 1 × 4) × 7 = 182` minimum fixtures. If features or languages are added, the formula scales accordingly.
+**Gating rule (normative):** v1.0-final MUST NOT be declared until CTS Sprint 1 passes on the reference implementation. The minimum fixture count is computed as: `total = Σ(min_cases_per_feature) × #languages`. With the current matrix (11 features × 7 languages × 2 cases each, except TAM which requires 4), this yields `(10 × 2 + 1 × 4) × 7 = 168` minimum fixtures. If features or languages are added, the formula scales accordingly.
 
 **Fixture sizing tiers (informative):** The minimum counts above define the gating threshold. For planning purposes, the following tiers provide guidance on test depth:
 
@@ -4858,7 +4859,7 @@ The Silver Set supplements the Gold Set with breadth. It consists of 50,000+ sen
 - [ ] Implement `bbp_validator`: BBP-IR JSON → validated BBP-IR JSON. Implements all axiom groups (A, B, C, D) from Section 13.2.1. Emits structured error/warning reports with severity levels.
 - [ ] Implement `bbp_compiler`: validated BBP-IR JSON → binary stream. Deterministic bit packing. Handles LITERAL padding, direct lemma ID emission, PLACEHOLDER resolution, native verb feature field ordering.
 - [ ] Implement `bbp_decoder`: binary stream → BBP-IR JSON. Inverse of compiler. Handles SYNC recovery, direct lemma decoding, logical token indexing.
-- [ ] Implement `bbp_renderer`: BBP-IR JSON → natural language text. Language-specific rendering rules (gender, morphophonology, word order) driven by dictionary metadata. Initial support: Spanish and English.
+- [ ] Implement `bbp_renderer`: BBP-IR JSON → natural language text. Language-specific rendering rules (gender, morphophonology, word order) driven by the Renderer's per-language lexicons (§1.4). Initial support: Spanish and English.
 - [ ] Implement reference test suite: all Appendix D vectors as automated tests. Compiler and decoder MUST pass all vectors.
 
 - [ ] Implement BBP-AST normalizers for at least three source languages: Python (via `ast` module), JavaScript (via `acorn`), and Zig (via Zig's own AST). These are deterministic, non-LLM components.
@@ -4868,7 +4869,8 @@ The Silver Set supplements the Gold Set with breadth. It consists of 50,000+ sen
 
 #### 15.3.3 Vocabulary Infrastructure
 
-- [ ] Design the Class A dictionary schema (SQLite) for NAME_*, SCI_* and LANG_* (§13.6), and the Renderer sense lexicons (Section 1.4).
+- [ ] Design the Class A dictionary schema (SQLite) for NAME_*, SCI_* and LANG_* (§13.6).
+- [ ] Design the Renderer lexicon format: per language, Han identifier and Class A entry → surface forms, grammatical gender and senses (Section 1.4). It is a Renderer artefact, not part of the protocol.
 - [ ] Implement lexical identifier encoding and decoding (§5.6) against `tables/han-rank-v1.txt` (Appendix K), including the Valid Han List check and Szudzik pairing.
 - [ ] Create BBP Language Registry: sequential numeric IDs (0-4095) mapped to ISO 639-3 codes, sorted by speaker count.
 
@@ -4880,7 +4882,7 @@ The Silver Set supplements the Gold Set with breadth. It consists of 50,000+ sen
 
 #### 15.3.5 Monolingual Bootstrap Strategy (English)
 
-Before committing to a multilingual corpus, the pipeline MUST be validated end-to-end in a single language. English is the mandated bootstrap language for v1.0, for three reasons: (1) the seed dictionary resources (BabelNet/VerbNet/FrameNet) have strongest coverage for English; (2) current world-class Teacher LLMs operate with highest precision in English; (3) English corpus availability is effectively unbounded.
+Before committing to a multilingual corpus, the pipeline MUST be validated end-to-end in a single language. English is the mandated bootstrap language for v1.0, for three reasons: (1) the mapping from text to Han identifiers and composition is easiest to validate with the Teacher on English text, the language with the richest bilingual (English–Chinese) lexical resources; (2) current world-class Teacher LLMs operate with highest precision in English; (3) English corpus availability is effectively unbounded.
 
 **Canonical lemma form.** Lexical lemmas are Han ideographs or two-character Han words in traditional script, from the bootstrap phase onward (§5.6). The bootstrap language (English) is the language of the training text, not of the lemma labels: the Frontier Translator maps English lexemes directly to Han identifiers.
 
@@ -4893,7 +4895,7 @@ Before committing to a multilingual corpus, the pipeline MUST be validated end-t
 | 1 | Single-clause sentences, concrete nouns, basic TAM | Establish lemma ↔ ID mapping, basic case assignment |
 | 2 | Multi-clause sentences, subordination, coreference | Structural nesting, REFERENCE backpointers |
 | 3 | Paragraphs, discourse-level coherence, abstract concepts | DOC_START/END structure, cross-sentence reference |
-| 4 | Full documents, technical and domain-specific text | Dictionary coverage saturation, LITERAL rate stabilisation |
+| 4 | Full documents, technical and domain-specific text | Class A dictionary coverage saturation, LITERAL rate stabilisation |
 
 **Dictionary growth during bootstrap.** Lexical identifiers need no growth: they are computed (§5.6). For Class A meta-types (NAME_*, SCI_*, LANG_*), the Compiler creates dictionary entries mechanically as new values appear in Teacher-generated BBP-IR (§13.6.3); that dictionary grows in parallel with Frontier Translator training. The LITERAL rate in Teacher-generated output (excluding permanent rigid designators) is the primary indicator of coverage: it should approach zero by end of Stage 4.
 
@@ -5000,7 +5002,7 @@ The Teacher LLM applies the following decision procedure for each generated (BBP
 3. Is the configuration semantically coherent at all?
    (e.g., [RAIN, NOR-NORK, PAST, PERF, ERG=TABLE, ABS=ABSTRACT_CONCEPT])
    YES → store as rare/marked; defer to Phase C real-world corpus.
-   NO  → DISCARD. Log discarded config for dictionary constraint refinement.
+   NO  → DISCARD. Log discarded config for validity-table refinement.
 ```
 
 **Rationale for cross-linguistic fallback.** What appears semantically anomalous in a nominative-accusative language may be the natural expression of an ergative or evidential language. A configuration like `[FALL, NOR, PAST, IMPERF, EVIDENTIAL=REPORTED, S:1s]` ("I (reportedly) was falling") may be unmarked in Turkish but feel forced in English. The Teacher emits it for Turkish, tags it accordingly, and skips the English generation. The Frontier Translator for each language is trained only on pairs where the NL expression is natural for that language.
@@ -5079,7 +5081,7 @@ The Frontier Translator is a **small, specialized model** trained exclusively fo
 
 2. **High-quality training signal.** Phases A and B provide training pairs where the structural label is correct by construction. The model never has to learn from noisy labels. High-quality data at moderate scale outperforms noisy data at large scale for structured prediction tasks.
 
-3. **No world-knowledge required.** The Frontier Translator does not need to reason about the world — it needs to map surface linguistic structure to BBP structure. World knowledge is encoded in the dictionary (synset IDs) and in the Core Engine. The Frontier Translator's job is purely structural.
+3. **No world-knowledge required.** The Frontier Translator does not need to reason about the world — it needs to map surface linguistic structure to BBP structure. World knowledge is encoded in the Core Engine (learned over Han identifiers and their structural contexts) and in the Class A dictionary. The Frontier Translator's job is purely structural.
 
 **Target scale:** 1B-7B parameters per Frontier Translator, per language (or language family). A 7B model fine-tuned on 500K-1M high-quality (NL, BBP-IR) pairs is expected to outperform a 70B general-purpose model on this task, because the task is narrow and the training distribution is clean.
 
@@ -5106,6 +5108,7 @@ The Universal Teacher is a world-class LLM (Claude or equivalent) operating with
     - Japanese: particle → case mapping (が→ABS/ERG, を→ABS, に→DAT, は→TOPICAL, で→INSTRUMENTAL), register detection (です/ます→FORMAL), causative-passive compound analysis.
     - Arabic: dual detection and agreement rules, root identification, broken plural handling, aspect-primary verb analysis, VSO→ergative mapping.
     - English: baseline mapping, phrasal verb decomposition, passive identification, relative clause nesting.
+  - Lexical identifier rules (§5.6.1–§5.6.3): traditional script, word-level simplified-to-traditional conversion, synthetic only for a lexicalised two-character word whose ranks fit the field, no variant folding; Aktionsart and valency set per use (§2.3).
   - Instructions to NOT infer tense when source language does not encode it.
   - Instructions to emit EVIDENTIAL bound modifier tokens for Turkish (obligatory, every verb).
   - Instructions to use TEMPORAL ASPECT_FINE for Mandarin aspect particles and Russian prefixes.
@@ -5152,8 +5155,10 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 │ For each lemma (Han identifier §5.6 or Class A entry),    │
 │ enumerate all grammatically valid (lemma,                 │
 │ feature-configuration) pairs.                             │
-│   e.g. RAIN → NOR system only, not NOR-NORK              │
-│         TABLE → INESSIVE case valid; verb system invalid  │
+│   e.g. 雨 'rain' (as a verb) → NOR only, not NOR-NORK    │
+│        桌 'table' → INESSIVE case valid; verb system      │
+│        invalid. Validity is per sense/use, held in the    │
+│        generator's own validity table (not a dictionary). │
 │ Output: inventory of (lemma, config) pairs,               │
 │         validity guaranteed by construction.              │
 └────────────────────────┬─────────────────────────────────┘
@@ -5200,7 +5205,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Why this matters for corpus quality.** In the analysis pipeline, every token is produced by LLM inference over ambiguous natural text. In the synthesis pipeline, the token is produced by deterministic lookup against dictionary constraints; LLM inference only produces the natural-language wrapper. The structural signal — case, TAM, argument roles — is never at risk of LLM hallucination. The corpus quality ceiling is determined by dictionary completeness and constraint accuracy, not by LLM linguistic analysis reliability.
+**Why this matters for corpus quality.** In the analysis pipeline, every token is produced by LLM inference over ambiguous natural text. In the synthesis pipeline, the token is produced by deterministic lookup against the generator's validity table; LLM inference only produces the natural-language wrapper. The structural signal — case, TAM, argument roles — is never at risk of LLM hallucination. The corpus quality ceiling is determined by the completeness and accuracy of the validity table, not by LLM linguistic analysis reliability.
 
 **Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator + cross-verification step and are tagged with provenance (`origin: analysis`) in the corpus metadata. The validated proportion from the synthesis pipeline serves as the quality anchor.
 
@@ -5212,7 +5217,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 - [ ] Run generation in batches of 10,000 pairs per language. After each batch:
   - Report: Validator pass rate, verification pass rate, feature coverage statistics.
   - If verification pass rate < 80% for a feature, revise prompt template for that feature.
-  - If specific lemma classes show high discard rates, investigate dictionary constraint completeness.
+  - If specific lemma classes show high discard rates, investigate validity-table completeness.
 
 #### 15.4.4 Quality Assurance
 
@@ -5326,7 +5331,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types; kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY.
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY.
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -5371,8 +5376,8 @@ The distinction between "absent" and "unmarked" is determined by the normative d
 
 - The embedding of a LITERAL concept is the embedding of its **opening 64-bit token** (flow=LITERAL, meta-type, FEATURES=byte_length). The raw byte content is not processed by the transformer directly.
 - Grammatical context is supplied by the **closing token** (flow=END, FEATURES=grammatical fields), which is a normal 64-bit token and IS processed by the transformer.
-- The Core Engine cannot reason about the internal content of a LITERAL block beyond what is encoded in the meta-type and the closing token’s grammatical fields. A LITERAL NAME_PERSON token is “a person whose name is not in the dictionary” — the Core Engine knows it is a person, knows its case and number, but cannot access semantic associations of the specific name.
-- **Mitigation:** the primary mitigation for semantic opacity is maximizing dictionary coverage. A high out-of-dictionary rate on the evaluation corpus is a failure signal (Readiness Scorecard, §15.9). The target is that LITERAL blocks appear in less than 1% of tokens in the production stream after Phase 2 dictionary growth.
+- The Core Engine cannot reason about the internal content of a LITERAL block beyond what is encoded in the meta-type and the closing token’s grammatical fields. A LITERAL NAME_PERSON token is “a person designated by a rigid name” — the Core Engine knows it is a person, knows its case and number, but cannot access semantic associations of the specific name.
+- **Mitigation:** the primary mitigation for semantic opacity is maximizing Class A dictionary coverage for named entities and terms. A high unknown-primitive rate (LITERAL blocks that are not rigid designators, §13.6.3) on the evaluation corpus is a failure signal (Readiness Scorecard, §15.9). The target is that LITERAL blocks appear in less than 1% of tokens in the production stream after Phase 2 dictionary growth.
 - **v1.1 candidates:** sub-word byte-level embeddings (Option B) or a BPE sub-tokenizer over LITERAL content (Option C) are documented as candidates for v1.1, conditional on Phase 3 results demonstrating that LITERAL opacity is a measurable performance bottleneck.
 
 #### 15.5.2 Model Architecture
@@ -5609,10 +5614,8 @@ The specification SHOULD NOT move from "Release Candidate" to "Released" until t
 | Teacher LLM weighted error rate (Turkish) | < 8% | TBD | v1.0 release |
 | Round-trip semantic preservation (human eval, 1-5) | > 3.5 | TBD | v1.0 release |
 | Compilation throughput (sentences/sec) | > 100 | TBD | v1.0 release |
-| out-of-dictionary rate (general prose) | < 10% | TBD | v1.0 release |
-| out-of-dictionary rate (medical domain) | < 15% | TBD | Domain profile release |
-| EXTENDED mode frequency (prose) | < 5% | TBD | v1.0 release |
-| EXTENDED mode frequency (dialogue) | < 15% | TBD | Informational |
+| unknown-primitive rate (general prose) | < 10% | TBD | v1.0 release |
+| unknown-primitive rate (medical domain) | < 15% | TBD | Domain profile release |
 | Axiom violation rate (after auto-correct) | < 2% | TBD | v1.0 release |
 | Gold Set inter-annotator agreement | > 85% | TBD | v1.0 release |
 | AST_OPAQUE density (Python) | < 5% | TBD | BBP-AST release |
@@ -5669,7 +5672,7 @@ These are optional (zero cost if absent), language-specific (a Rust encoder emit
 
 - **Composable with natural language.** A BBP-AST block can appear inside a natural language BBP stream (e.g., inside an EVIDENCE block in a reasoning chain), and vice versa (e.g., a comment or docstring inside a function definition is a natural language BBP sub-stream). The token format is uniform; the distinction is structural, not format-level.
 
-- **Mechanically derivable from source code.** Unlike natural language → BBP-IR (which requires an LLM for semantic analysis), code → BBP-AST can be largely automated: existing language parsers (Python `ast`, Rust `syn`, JavaScript `acorn`, etc.) produce ASTs that are mechanically convertible to BBP-AST. The Teacher LLM is only needed for semantic enrichment (meaningful names → dictionary IDs, pattern recognition, intent annotation).
+- **Mechanically derivable from source code.** Unlike natural language → BBP-IR (which requires an LLM for semantic analysis), code → BBP-AST can be largely automated: existing language parsers (Python `ast`, Rust `syn`, JavaScript `acorn`, etc.) produce ASTs that are mechanically convertible to BBP-AST. The Teacher LLM is only needed for semantic enrichment (meaningful names → Han identifiers or NAME_WORK entries, pattern recognition, intent annotation).
 
 ### 16.2 CONTROL Payload Registry — Programming Constructs
 
@@ -5856,7 +5859,7 @@ TYPE_PARAM uses flow=UNIT for concrete types (FEATURES points to the primitive t
 
 Expressions in BBP-AST reuse the existing Mathematics meta-types (Group 2) extensively. Arithmetic, comparison, and logical operations use MATH_OPERATOR (0o22). Numeric literals use NUM_* (Group 1). The nesting mechanics of MATH_EXPRESSION (0o23) represent operator precedence and grouping.
 
-**Operators.** Programming operators are entries of the MATH_OPERATOR registry (§5.5.4), keyed by operation: `==` is `eq`; `&&` and `||` are `and_short` and `or_short`; `%` is `rem_trunc` (C, Rust, Zig) or `mod_floor` (Python) according to the source language; `/` on integers is `div_trunc` or `div_floor`; `>>` is `shr_arith` or `shr_logical`; `..` is `range_half_open` or `range_closed`. Assignment, member access, indexing and the function/match arrows are CONTROL constructs (ASSIGN, PROPERTY_ACCESS, INDEX_ACCESS, FUNC_DEF, LAMBDA, MATCH_ARM, §16.2). Scope resolution `::`, error propagation `?` and type cast `as` have no v1.0 entry; they are AST_OPAQUE nodes (§16.8).
+**Operators.** Programming operators are entries of the MATH_OPERATOR registry (§5.5.4), keyed by operation: `==` is `eq`; `&&` and `||` are `and_short` and `or_short`; `%` is `rem_trunc` (C, Rust, Zig) or `mod_floor` (Python) according to the source language; `/` on integers is `div_trunc` (C, Rust, Zig) or `div_true` (Python), and Python `//` is `div_floor`; `>>` is `shr_arith` or `shr_logical`; `..` is `range_half_open` or `range_closed`. Assignment, member access, indexing and the function/match arrows are CONTROL constructs (ASSIGN, PROPERTY_ACCESS, INDEX_ACCESS, FUNC_DEF, LAMBDA, MATCH_ARM, §16.2). Scope resolution `::`, error propagation `?` and type cast `as` have no v1.0 entry; they are AST_OPAQUE nodes (§16.8).
 
 ### 16.6 Nesting Conventions and Scope
 
@@ -5980,13 +5983,13 @@ CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF.
     [MODIFIER, FEATURES=F64_TYPE]                     → return type
     — body —
     [CONTROL, RETURN, flow=UNIT]
-    [CONTROL, FUNC_CALL, flow=START]
-      [NAME_WORK, LITERAL, "sqrt", UNIT]
+    [MATH_EXPRESSION, flow=START]
       [MATH_EXPRESSION, flow=START]
         — (self.x - other.x)² + (self.y - other.y)² —
         — ... (composed from MATH_OPERATOR, REFERENCE, member access) —
       [MATH_EXPRESSION, flow=END]
-    [CONTROL, FUNC_CALL, flow=END]
+      [MATH_FUNCTION, sqrt]                          → registry function (§5.5.5)
+    [MATH_EXPRESSION, flow=END]
   [CONTROL, FUNC_DEF, flow=END]
 
 [CONTROL, CLASS_DEF, flow=END]
@@ -5996,7 +5999,7 @@ CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF.
 
 Functional patterns are naturally expressed through BBP-AST's existing composition mechanics:
 
-- **Higher-order functions:** FUNC_CALL where an argument is itself a FUNC_DEF (lambda/closure). The FUNC_DEF has no name identifier — an anonymous FUNC_DEF inside a FUNC_CALL is a lambda.
+- **Higher-order functions:** FUNC_CALL where an argument is a LAMBDA block (anonymous function / closure, §16.2), not a FUNC_DEF.
 - **Pattern matching:** MATCH / MATCH_ARM constructs.
 - **Immutability:** CONST_DECL instead of VAR_DECL.
 - **Recursion:** FUNC_CALL with REFERENCE pointing to the enclosing FUNC_DEF (self-reference).
@@ -6010,24 +6013,24 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
     [CONTROL, PROPERTY_ACCESS, flow=UNIT]
     [REFERENCE, FEATURES→"list"]
     [NAME_WORK, LITERAL, "map", UNIT]
-    [CONTROL, FUNC_DEF, flow=START]                  → lambda |x| x * 2
-      [NAME_WORK, LITERAL, "x", UNIT]               → param (no func name = lambda)
+    [CONTROL, LAMBDA, flow=START]                    → lambda |x| x * 2
+      [NAME_WORK, LITERAL, "x", UNIT]               → param
       [MATH_EXPRESSION, flow=START]
         [REFERENCE, FEATURES→"x"]
         [MATH_OPERATOR, mul]
         [NUM_NATURAL, FEATURES=2]
       [MATH_EXPRESSION, flow=END]
-    [CONTROL, FUNC_DEF, flow=END]
+    [CONTROL, LAMBDA, flow=END]
   [CONTROL, FUNC_CALL, flow=END]
   [NAME_WORK, LITERAL, "filter", UNIT]
-  [CONTROL, FUNC_DEF, flow=START]                    → lambda |x| x > 10
+  [CONTROL, LAMBDA, flow=START]                      → lambda |x| x > 10
     [NAME_WORK, LITERAL, "x", UNIT]
     [MATH_EXPRESSION, flow=START]
       [REFERENCE, FEATURES→"x"]
       [MATH_OPERATOR, gt]
       [NUM_NATURAL, FEATURES=10]
     [MATH_EXPRESSION, flow=END]
-  [CONTROL, FUNC_DEF, flow=END]
+  [CONTROL, LAMBDA, flow=END]
 [CONTROL, FUNC_CALL, flow=END]
 ```
 
@@ -6188,7 +6191,7 @@ Source code (text)
          ▼
 ┌──────────────────┐
 │ Semantic Enricher │   Teacher LLM (optional, for training corpus):
-│ (LLM-assisted)    │   - Map identifier names to vocabulary IDs
+│ (LLM-assisted)    │   - Map identifier names to NAME_WORK/LITERAL
 │                   │   - Detect design patterns
 │                   │   - Generate NL descriptions for COMMENT blocks
 │                   │   - Annotate intent / purpose metadata
@@ -8034,6 +8037,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-11 | Vision and token chapters aligned with the Han lexical core | §1.1, §1.2, §1.4, §1.5.1, §1.10, §1.11, §2.3, §3.4, §4.1, §4.3, §4.4, §4.5 | FIX (found by the full r42 re-read): prose that still placed lexical concepts, grammatical gender or fine distinctions in a dictionary now refers to the Han lexical core (§5.6), the Renderer lexicons (§1.4) or composition (§5.3); the 33M concept_id space is described as a container whose usable range §5.6.2 and §5.5 define; the TEMPORAL/MODAL pointer goes to their registries (§5.5) instead of §6.7; §4.1 and §4.3 state the no-flow exception of value-bearing NUM_* tokens introduced by N-6; §4.5 no longer points to itself. |
 | C-12 | Ontology, modifier and number sections tidied | §2.3, §5.2.3, §5.3.3, §5.3.6, §5.3.7, §5.5.8, §6.6, §6.7, §6.8.3, §10.1, §10.2, §10.4.1, §10.4.2 | FIX (full r42 re-read): the §10.1 LEMMA layout listed the value-less NUM_COMPLEX and omitted NUM_ORDINAL/NUM_CARDINAL (now listed, with their FEATURES rows; wrapper LEMMA bits are stated); the fraction canonical form put the sign in an unsigned numerator (now LEMMA bit 24 inline, signed numerator in NUM_BLOCK); executable leaves include NUM_BLOCK blocks and executable constants; Class C "assigned" is defined for §5.6; MATH_VARIABLE gets an invalid-value rule and the reason it is Class B; index entries cover Class C; the NL→BBP hierarchy summary and index versioning no longer name a vocabulary database; natural_gender lists all four gendered types; a leftover `FEATURES=42`, a FACTIVE/LEXICAL mislabel, a typo and an ambiguous adjacency sentence are corrected. |
 | C-13 | Stream, mapping and AI-strategy chapters aligned with S-1 | §11.3, §12.0.2.4, §13.1, §13.6.1, §13.6.2, §13.6.3, §13.6.5, §13.6.6 | FIX (full r42 re-read): the migration-table example merged two lexical words (now a Class A merge); English phrasal verbs mapped to English dictionary lemmas (now to Han identifiers, illustrative, with an advisory inventory); the LLM enricher selected "broad synsets" (now Han identifiers, Aktionsart and valency per use); §13.6 still assigned verb_ids, ordered IDs by UD frequency of verbal and abstract entries, cited VerbNet/FrameNet and defined the bias audit over lexical primitives — it now concerns Class A referents only; the incident log and Compiler entry creation are scoped to Class A values; the cross-reference table drops WordNet offsets and UD ranks; the lexicalization-index JSON uses Han lemmas (嬰, 雌) with the uppercase names marked as glosses; the Renderer hierarchy resolves a Han identifier or a Class A entry instead of a synset-level dictionary entry. |
+| C-14 | BBP-IR, roadmap and BBP-AST chapters tidied | §13.6.6, §14.2, §14.3, §15.2, §15.3.0, §15.3.5, §15.4.1, §15.4.4, §15.5.1, §15.6, §15.9, §16.1, §16.5, §16.7.2, §16.7.3, §16.11 | FIX (full r42 re-read): LITERAL and "out-of-dictionary" metrics become the unknown-primitive rate (LITERAL blocks that are not rigid designators, §13.6.3); the removed BBP-32 pair table and EXTENDED mode are dropped from the Compiler mapping, a CTS item and two scorecard rows; the §14.3 MATH_EXPRESSION `"value": "condition"` (no wire encoding) is removed; the synthesis pipeline draws validity from its own per-use table instead of dictionary constraints; English bootstrap reason (1), world knowledge, Renderer lexicons and the Arabic row no longer cite the lexical dictionary; the Teacher prompt checklist gains the §5.6 encoder rules; the CTS table numbering (rows 9–11) and minimum fixture count (11 features, 168) are corrected and its number row covers NUM_BLOCK; §16.5 maps Python `/` to div_true and `//` to div_floor; `sqrt` in §16.7.2 is a MATH_FUNCTION; the §16.7.3 lambdas use LAMBDA (0x07D) instead of anonymous FUNC_DEF; §15.5.1 notes that NUM_* value tokens use a value embedding path. |
 
 ### Changelog (r40 → r41)
 
