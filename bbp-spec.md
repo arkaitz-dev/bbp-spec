@@ -7055,7 +7055,7 @@ Token 0: EVIDENTIAL Entity Token
 Token 1: Action Token "gel" (come), NOR, PAST, PERF, ACTIVE, IND, S=HURA(3)
   (verb_id depends on dictionary entry for "gel")
   LEMMA = (1<<31) | (ACTIVITY<<28) | (INTRANS_UNACCUSATIVE<<25) | verb_id
-  FEATURES = (0b00<<30)|(0b01<<7)|(0b011<<4)|...  [system=NOR, tense=PAST, subj=HURA]
+  FEATURES = (0b000<<28)|(0b01<<15)|(0b011<<12)|...  [system=NOR (bits 30–28), tense=PAST (bits 16–15), subj=HURA (bits 14–12)]
   → [verb-specific; depends on gel's dictionary ID and full TAM]
 ```
 
@@ -7582,7 +7582,7 @@ The following vector pairs MUST be included to verify that the r20→r21 migrati
 | Test case | r20 token (hex) | Expected r21 token (hex) | Notes |
 |---|---|---|---|
 | Entity, meta=0, concept=0 | `00000000_00000000` | `00000000_00000000` | Identity case |
-| Entity, meta=0x3F, concept=0x1FFFFFF | `00000000_FFFFFFFF` (FEATURES only) | `7FE00000_...` LEMMA | Max concept_id, max meta-type |
+| Entity, meta=0x3F, concept=0x1FFFFFF | `00000000_FFFFFFFF` (FEATURES only) | `7FFFFFFF_...` LEMMA | Max concept_id, max meta-type |
 | Action, verb_id=1 | `00000001_80000000` (old FEATURES disc=1) | `80000001_00000000` | Discriminator moves from FEATURES[31] to LEMMA[31] |
 | Entity, concept_id > 0x1FFFFFF | — | MIGRATION_CONFLICT error | concept_id exceeds 25-bit r21 space |
 
@@ -7744,6 +7744,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 |----|--------|---------|-------------|
 | C-1 | Appendix C bit maps aligned with §2.3 and §3 | App C.1, C.2 | FIX: C.1 declared Verb system as 2 bits (29–28) with bits 31–30 reserved; §3.1, §3.2 (8 codes), §15.5.1 and every Appendix D vector use 3 bits (30–28) with only bit 31 reserved. C.1 now matches. C.1 subject cross-reference corrected (§3.3 Polarity → §3.7 Person fields); C.2 meta-type cross-reference corrected (§2.4 Memory Layout → §5.1 catalog) and the natural-gender LEMMA variant of §2.3 added to C.2. |
 | C-2 | Numeric meta-type codes and 12-bit leftovers | §2.3, §5.1 | FIX: the §2.3 Class B list swapped the octal codes of NUM_COMPLEX and NUM_FRACTION; it now matches §5.1 and §10.1 (NUM_COMPLEX = 0o13, NUM_FRACTION = 0o14). The §5.1 catalog's inline ranges for NUM_NATURAL and NUM_INTEGER, and two catalog notes (SCI_MEDICINE/SCI_CHEMISTRY "High IDs (>4095)", LANG_HUMAN "cannot be encoded in 12 bits"), still described the pre-r33 12-bit layout; they now reflect the 32-bit value (§10.1) and 25-bit concept_id (§2.3). |
+| C-3 | Test-vector arithmetic | App D.4, App H.1.3 | FIX: EV-1 Token 1 placed tense and subject at the pre-BBP-64 bit positions (bits 7 and 4); they are now at bits 16–15 and 14–12, with the 3-bit system field at 30–28 (§3.1). H.1.3: meta-type 0x3F with concept_id 0x1FFFFFF yields LEMMA 0x7FFFFFFF, not 0x7FE00000. |
 
 ### Changelog (r40 → r41)
 
