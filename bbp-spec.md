@@ -2632,13 +2632,14 @@ Ontology version transitions that change ID assignments MUST be accompanied by a
 ```json
 [
   {
+    "meta_type": "SCI_MEDICINE",
     "old_id": 1042,
     "new_id": 1043,
     "major_from": 1,
     "minor_from": 0,
     "major_to": 1,
     "minor_to": 1,
-    "notes": "Merged synsets: 'quick' and 'fast' consolidated under ID 1043"
+    "notes": "Duplicate entries merged: 'myocardial infarction' and 'heart attack' consolidated under ID 1043"
   }
 ]
 ```
@@ -3321,11 +3322,11 @@ The following categories of relational markers carry semantic content that canno
 
 **D — Phrasal verb particles in English.** In English, many prepositions form inseparable semantic units with their verbs ("put up with", "look after", "give up", "break down"). These are not relational markers; they are part of the verb's lexical identity. The Teacher MUST:
 1. Identify the phrasal verb as a single lexical unit.
-2. Map it to the appropriate dictionary lemma (e.g., "put up with" → TOLERATE, "give up" → ABANDON, "look after" → CARE_FOR).
-3. Emit a single UAT token with the semantic lemma, discarding the particle.
+2. Map it to the Han identifier of its meaning (§5.6), e.g., "put up with" → 忍 'tolerate', "give up" → 放棄 'abandon', "look after" → 照顧 'care for' (illustrative; the choice is the Frontier Translator's semantic decision).
+3. Emit a single UAT token with that identifier, discarding the particle.
 4. The remaining NPs take their cases normally.
 
-The BBP Linguistic Conventions document maintains a phrasal verb inventory for English with lemma mappings.
+The BBP Linguistic Conventions document maintains an advisory phrasal verb inventory for English with example Han identifiers; it is training guidance, not a validity condition.
 
 **E — Particles with aspectual or modal content.** Some particles are grammaticalized markers of aspect, mode, or pragmatics that have no direct case equivalent.
 
@@ -3660,7 +3661,7 @@ obl:until + "until"          → ALL_TERM
 obl:towards + "towards"      → ALL_DIR
 ```
 
-**Component 3 — LLM Semantic Enricher (Claude/GPT-4).** Handles only the tasks that rule-based and neural parsers cannot: semantic role disambiguation for ambiguous cases, broad synset selection, metaphor detection, evidentiality assignment for non-agglutinative languages, pragmatic analysis, and DISAMBIGUATION confidence estimation.
+**Component 3 — LLM Semantic Enricher (Claude/GPT-4).** Handles only the tasks that rule-based and neural parsers cannot: semantic role disambiguation for ambiguous cases, Han identifier selection (sense → character or lexicalised word, §5.6), metaphor detection, evidentiality assignment for non-agglutinative languages, pragmatic analysis, and DISAMBIGUATION confidence estimation.
 
 This division of labor plays to each component's strengths. The morphological analyzer is deterministic and handles evidentiality perfectly for agglutinative languages. The UD parser provides reliable syntactic structure. The LLM fills in semantic gaps. The Axiomatic Validator then catches errors from all three components.
 
@@ -3678,7 +3679,7 @@ Every BBP feature is categorized by Teacher LLM reliability. The corpus generati
 
 #### 13.2.0.2 Universal Dependencies Bootstrapping
 
-Instead of generating all BBP-IR from raw text via an LLM, the recommended approach bootstraps from existing **Universal Dependencies treebanks** (which have gold-standard syntactic annotation for 100+ languages). The mapping from UD dependency labels to BBP structures is largely rule-based (see Component 2 above). The LLM is then used only to fill in information that UD does not provide: broad synset IDs, aspect classification, evidentiality, and semantic enrichment. This leverages decades of linguistic annotation work and dramatically reduces the amount of analysis the LLM must perform from scratch.
+Instead of generating all BBP-IR from raw text via an LLM, the recommended approach bootstraps from existing **Universal Dependencies treebanks** (which have gold-standard syntactic annotation for 100+ languages). The mapping from UD dependency labels to BBP structures is largely rule-based (see Component 2 above). The LLM is then used only to fill in information that UD does not provide: Han identifiers (§5.6), Aktionsart and valency per use, aspect classification, evidentiality, and semantic enrichment. This leverages decades of linguistic annotation work and dramatically reduces the amount of analysis the LLM must perform from scratch.
 
 #### 13.2.1 Axiomatic Validator
 
@@ -4270,7 +4271,7 @@ The BBP dictionary — the mapping from the concept_id of Class A meta-types to 
 
 The following invariants apply to all versions of the BBP dictionary and MAY NOT be violated by any future extension:
 
-1. **IDs are immutable.** Once a `concept_id` or `verb_id` is assigned to an entry, that assignment is permanent. IDs are never reused, even if the entry is deprecated.
+1. **IDs are immutable.** Once a Class A `concept_id` is assigned to an entry, that assignment is permanent. IDs are never reused, even if the entry is deprecated.
 2. **The dictionary is append-only.** New entries are added; existing entries are annotated. No entry is deleted.
 3. **Annotations are immutable.** Once an annotation is recorded against an ID, it persists across all future dictionary versions.
 4. **Versioning is explicit.** Every dictionary release carries a version identifier in `YYYY-QN` format (e.g., `2026-Q1`). The `ONTOLOGY_VERSION` field in `DOC_START` (§11.3) MUST reference the dictionary version used to compile the stream.
@@ -4285,23 +4286,23 @@ The v1.0 dictionary seed is compiled from an established, openly licensed lexica
 |---|---|---|
 | **BabelNet** | 500+ languages, 20M+ synsets, integrates WordNet + Wikipedia | Primary source for named entities and domain terms (NAME_*, SCI_* meta-types). Provides cross-linguistic anchorage. |
 
-**ID assignment order.** Within each meta-type partition, IDs are assigned sequentially in descending order of cross-linguistic frequency. The proxy metric is frequency rank in the Universal Dependencies treebank collection for verbal and abstract entries, and cross-linguistic occurrence frequency for nominal entries. Lower IDs are thus the most universally frequent concepts.
+**ID assignment order.** Within each meta-type partition, IDs are assigned sequentially in descending order of cross-linguistic frequency. The proxy metric is cross-linguistic occurrence frequency of the named entity, scientific term or language (e.g., the number of Wikipedia language editions with an article). Lower IDs are thus the most universally referenced entries.
 
-**Known bias of the seed resources.** BabelNet, VerbNet, and FrameNet have documented coverage gaps: strong for European languages and nominal concepts, weak for verbal and abstract lexicon across low-resource languages. Implementers MUST run a **bias audit** before publishing the v1.0 dictionary seed. The bias audit report is a REQUIRED artefact of the v1.0 release.
+**Known bias of the seed resource.** BabelNet has documented coverage gaps: strong for European languages and entities with Western encyclopaedic coverage, weak for the named entities, taxa, local scientific terms and languages of low-resource regions. Implementers MUST run a **bias audit** before publishing the v1.0 dictionary seed. The bias audit report is a REQUIRED artefact of the v1.0 release.
 
-**Scope of the bias audit.** The audit does NOT measure lexical coverage by language family (i.e., what fraction of words in language X have a dictionary entry). Lexical gaps are not dictionary gaps: a concept expressible as an existing lemma + FEATURES combination is fully covered regardless of whether the source language lexicalises it in a single word. The audit MUST measure exclusively the presence of **irreducible conceptual primitives** absent from the seed — concepts where (1) no existing lemma serves as a semantic root and (2) no combination of FEATURES over existing lemmas approximates the meaning. Such gaps are structurally rare, because most human concepts across languages share semantic roots already present in the seed resources. The audit MUST document each identified gap with: the concept, the language(s) where it is primitive, the reason no existing lemma + FEATURES combination suffices, and the proposed new entry or remediation plan.
+**Scope of the bias audit.** The audit concerns only the Class A dictionary: lexical concepts are covered by construction by the Han lexical core and composition (§5.6, §5.3) and are outside its scope. The audit MUST measure, by region and language family, the coverage of the referents that Class A exists for — named entities, scientific terms and languages — and document each identified gap with: the referent class, the affected region or language(s), the evidence of the gap, and the proposed new entries or remediation plan.
 
 **Format vs. pipeline coverage distinction.** The bias audit MUST explicitly distinguish two claims that are not equivalent: (1) the BBP token format can represent morphosyntactic structures across ~7,000 known languages; (2) the validated pipeline (Frontier Translator + training corpus) covers the languages for which sufficient written corpus exists (~20–50 languages at v1.0). Languages outside class (2) have format coverage but not pipeline coverage. The audit MUST list which languages fall in each class at the time of the v1.0 release.
 
-**Scope of seed resources (normative).** BabelNet, VerbNet, and FrameNet are exclusively the Phase 1 seed. They do not constitute the primary source of the production dictionary. The dominant dictionary growth mechanism after Phase 1 is the Compiler-driven entry creation described in §13.6.3, which operates mechanically during Frontier Translator training cycles without reference to any external resource. Implementers MUST NOT treat the absence of a BabelNet/VerbNet/FrameNet entry as evidence that a concept is absent from the BBP dictionary.
+**Scope of the seed resource (normative).** BabelNet is exclusively the Phase 1 seed. It does not constitute the primary source of the production dictionary. The dominant dictionary growth mechanism after Phase 1 is the Compiler-driven entry creation described in §13.6.3, which operates mechanically during Frontier Translator training cycles without reference to any external resource. Implementers MUST NOT treat the absence of a BabelNet entry as evidence that a referent is absent from the BBP dictionary.
 
 #### 13.6.3 Phase 2 — Automatic Growth via Compiler
 
 **The role of LITERAL.** `LITERAL` blocks are exclusively for **permanent rigid designators**: brand names, product identifiers, model numbers, technical identifiers, proper names of concrete entities (e.g., "Raid", "Boeing", "747", "iPhone"). These are not generalisable concepts and MUST NOT receive dictionary entries. The decision of whether a token is a lemma or a LITERAL is made by the **Teacher LLM** when generating BBP-IR training examples. The Frontier LLM learns this distinction through supervised training and correction. `LITERAL` is not a transitional state: it does not represent concepts awaiting promotion. Concepts that belong in the dictionary are lemmas from the moment the Teacher LLM identifies them as such.
 
-**Compiler-driven entry creation.** The BBP Compiler is a mechanical BBP-IR → binary translator. As part of its compilation pass, when it encounters a lemma in the BBP-IR that has no existing entry in the dictionary, it creates that entry automatically, assigning the next available ID within the appropriate meta-type partition. This is a purely mechanical operation: the semantic decision (lemma vs. LITERAL, meta-type assignment) was made upstream by the Teacher LLM. `LITERAL` blocks never trigger entry creation.
+**Compiler-driven entry creation.** The BBP Compiler is a mechanical BBP-IR → binary translator. As part of its compilation pass, when it encounters a Class A value in the BBP-IR that has no existing entry in the dictionary, it creates that entry automatically, assigning the next available ID within the appropriate meta-type partition. This is a purely mechanical operation: the semantic decision (lemma vs. LITERAL, meta-type assignment) was made upstream by the Teacher LLM. `LITERAL` blocks never trigger entry creation.
 
-**Unknown Primitive Incident Log (post-training growth).** The dictionary grows primarily through supervised training cycles, not through automated promotion pipelines. During training, the Compiler creates entries mechanically as the Teacher LLM identifies new lemmas (see above). In production, a Frontier Translator trained on a given dictionary version will emit `LITERAL` for any concept it cannot map to a known lemma. Since LITERAL is reserved for permanent rigid designators, any LITERAL emission that does not correspond to a rigid designator is an **unknown primitive incident**: a signal that a genuine irreducible conceptual primitive may be absent from the dictionary.
+**Unknown Primitive Incident Log (post-training growth).** The dictionary grows primarily through supervised training cycles, not through automated promotion pipelines. During training, the Compiler creates entries mechanically as the Teacher LLM identifies new Class A referents (see above). In production, a Frontier Translator trained on a given dictionary version will emit `LITERAL` for a named entity, scientific term or language it cannot map to a known entry. Lexical concepts never reach this path: every one has a computed Han identifier or a composition (§5.6, Axiom K5). Since LITERAL is reserved for permanent rigid designators, any LITERAL emission that does not correspond to a rigid designator is an **unknown primitive incident**: a signal that a Class A entry is missing, or that the Translator failed to use a lexical identifier or composition.
 
 When a Frontier Translator emits a LITERAL that it classifies as a potential unknown primitive (i.e., not a rigid designator), it MUST append a record to the **Unknown Primitive Incident Log**:
 
@@ -4315,7 +4316,7 @@ When a Frontier Translator emits a LITERAL that it classifies as a potential unk
 }
 ```
 
-The incident log is reviewed at each training cycle. Entries that survive human review as genuine irreducible primitives are added to the Teacher LLM's training corpus for the next iteration, causing the Compiler to create the corresponding dictionary entries during that training run. Entries that are found to be decomposable via existing lemma + FEATURES combinations are used as negative examples: the Frontier Translator is trained to emit the correct compositional encoding instead of LITERAL.
+The incident log is reviewed at each training cycle. Entries that survive human review as genuine irreducible primitives are added to the Teacher LLM's training corpus for the next iteration, causing the Compiler to create the corresponding dictionary entries during that training run. Entries that are found to be expressible by lexical identifiers or their composition are used as negative examples: the Frontier Translator is trained to emit the correct compositional encoding instead of LITERAL.
 
 There is no automated promotion pipeline, no clustering stage, and no scoring formula. Dictionary growth is a supervised process anchored in training cycles, not an autonomous service.
 
@@ -4341,7 +4342,7 @@ Each quarterly release consists of:
 
 1. **New ID assignments** from entries created during the most recent training cycle.
 2. **New annotations** on existing IDs (DEPRECATED, ALIAS, ERRATA, HISTORICAL).
-3. **Updated cross-reference table** (BabelNet synset IDs, WordNet offsets, UD treebank frequency ranks).
+3. **Updated cross-reference table** (BabelNet synset IDs, NCBI and other external identifiers of Class A entries).
 4. **Release notes** documenting every change, with rationale.
 
 The release is published as an open-source artefact (structured data file + human-readable changelog) freely downloadable by any implementer. The dictionary is a public good, not a proprietary asset.
@@ -4370,8 +4371,8 @@ A Renderer without the index would produce "an infant female human being" — on
 {
   "pattern": [
     {"meta_type": "LIVING_ENTITY", "taxon_id": 9606},
-    {"meta_type": "ADJECTIVE", "concept": "INFANT"},
-    {"meta_type": "ADJECTIVE", "concept": "BIOLOGICAL_FEMALE"}
+    {"meta_type": "ADJECTIVE", "concept": "嬰"},
+    {"meta_type": "ADJECTIVE", "concept": "雌"}
   ],
   "forms": {
     "es": {"surface": "bebé", "gender": "FEMININE", "notes": "gender-invariant form"},
@@ -4382,7 +4383,7 @@ A Renderer without the index would produce "an infant female human being" — on
 }
 ```
 
-Patterns are matched against the token sequence in the order listed. The match is successful if all pattern tokens appear contiguously (allowing intervening flow control tokens). Grammar fields (case, number, determiner) are NOT part of the pattern — they are applied to the lexicalized form after selection via standard inflection rules.
+Lexical `concept` values are Han lemmas (§5.6; 嬰 'infant', 雌 'female'); the uppercase names used for these modifiers elsewhere in this section are glosses. Patterns are matched against the token sequence in the order listed. The match is successful if all pattern tokens appear contiguously (allowing intervening flow control tokens). Grammar fields (case, number, determiner) are NOT part of the pattern — they are applied to the lexicalized form after selection via standard inflection rules.
 
 **Renderer decision hierarchy.** When generating natural language from a BBP token sequence, the Renderer MUST follow this priority order:
 
@@ -4390,8 +4391,9 @@ Patterns are matched against the token sequence in the order listed. The match i
 1. Consult lexicalization index for the current target language.
    If a pattern matches → use the lexicalized form with appropriate inflection.
 
-2. Consult dictionary for a single synset-level entry covering the token.
-   If found → use that entry with appropriate inflection.
+2. Resolve the token's identifier — its Han identifier (§5.6) in the Renderer's
+   lexicon, or its Class A dictionary entry — to a target-language form.
+   If found → use that form with appropriate inflection.
 
 3. Compositional generation: translate each token independently
    and construct the phrase following target-language grammar rules.
@@ -8031,6 +8033,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-10 | README updated | README.md | EDITORIAL: version references moved to r42; the LEMMA description and a new section "A Han Lexical Core" describe the r42 identifiers. |
 | C-11 | Vision and token chapters aligned with the Han lexical core | §1.1, §1.2, §1.4, §1.5.1, §1.10, §1.11, §2.3, §3.4, §4.1, §4.3, §4.4, §4.5 | FIX (found by the full r42 re-read): prose that still placed lexical concepts, grammatical gender or fine distinctions in a dictionary now refers to the Han lexical core (§5.6), the Renderer lexicons (§1.4) or composition (§5.3); the 33M concept_id space is described as a container whose usable range §5.6.2 and §5.5 define; the TEMPORAL/MODAL pointer goes to their registries (§5.5) instead of §6.7; §4.1 and §4.3 state the no-flow exception of value-bearing NUM_* tokens introduced by N-6; §4.5 no longer points to itself. |
 | C-12 | Ontology, modifier and number sections tidied | §2.3, §5.2.3, §5.3.3, §5.3.6, §5.3.7, §5.5.8, §6.6, §6.7, §6.8.3, §10.1, §10.2, §10.4.1, §10.4.2 | FIX (full r42 re-read): the §10.1 LEMMA layout listed the value-less NUM_COMPLEX and omitted NUM_ORDINAL/NUM_CARDINAL (now listed, with their FEATURES rows; wrapper LEMMA bits are stated); the fraction canonical form put the sign in an unsigned numerator (now LEMMA bit 24 inline, signed numerator in NUM_BLOCK); executable leaves include NUM_BLOCK blocks and executable constants; Class C "assigned" is defined for §5.6; MATH_VARIABLE gets an invalid-value rule and the reason it is Class B; index entries cover Class C; the NL→BBP hierarchy summary and index versioning no longer name a vocabulary database; natural_gender lists all four gendered types; a leftover `FEATURES=42`, a FACTIVE/LEXICAL mislabel, a typo and an ambiguous adjacency sentence are corrected. |
+| C-13 | Stream, mapping and AI-strategy chapters aligned with S-1 | §11.3, §12.0.2.4, §13.1, §13.6.1, §13.6.2, §13.6.3, §13.6.5, §13.6.6 | FIX (full r42 re-read): the migration-table example merged two lexical words (now a Class A merge); English phrasal verbs mapped to English dictionary lemmas (now to Han identifiers, illustrative, with an advisory inventory); the LLM enricher selected "broad synsets" (now Han identifiers, Aktionsart and valency per use); §13.6 still assigned verb_ids, ordered IDs by UD frequency of verbal and abstract entries, cited VerbNet/FrameNet and defined the bias audit over lexical primitives — it now concerns Class A referents only; the incident log and Compiler entry creation are scoped to Class A values; the cross-reference table drops WordNet offsets and UD ranks; the lexicalization-index JSON uses Han lemmas (嬰, 雌) with the uppercase names marked as glosses; the Renderer hierarchy resolves a Han identifier or a Class A entry instead of a synset-level dictionary entry. |
 
 ### Changelog (r40 → r41)
 
