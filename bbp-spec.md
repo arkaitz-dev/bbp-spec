@@ -1162,12 +1162,12 @@ The class of every meta-type is declared normatively in the table below; this ta
 
 | Code | Octal | Name | Description |
 |------|-------|------|-------------|
-| 16 | 0o20 | MATH_CONSTANT | π, e, φ, ∞ |
-| 17 | 0o21 | MATH_VARIABLE | x, y, z, θ (algebraic unknowns) |
-| 18 | 0o22 | MATH_OPERATOR | +, −, ×, ÷, =, <, >, ≤, ≥, ≠ (see §16.5 ext.) |
+| 16 | 0o20 | MATH_CONSTANT | π, e, φ, ∞ (registry §5.5.7) |
+| 17 | 0o21 | MATH_VARIABLE | x, y, z, θ (algebraic unknowns; code points, §5.5.8) |
+| 18 | 0o22 | MATH_OPERATOR | Arithmetic, relational, logical, bitwise and range operations (registry §5.5.4) |
 | 19 | 0o23 | MATH_EXPRESSION | Block wrapper for compound arithmetic expressions |
-| 20 | 0o24 | MATH_FUNCTION | sin, cos, log, ∑, ∫ |
-| 21 | 0o25 | MATH_SET | ∈, ∪, ∩, ⊂ |
+| 20 | 0o24 | MATH_FUNCTION | Functions and binders: sqrt, sin, log, ∑, ∫ (registry §5.5.5) |
+| 21 | 0o25 | MATH_SET | ∈, ∪, ∩, ⊂ (registry §5.5.6) |
 | 22 | 0o26 | TYPE_EXPR | Block wrapper for compound type expressions |
 | 23 | 0o27 | TYPE_PARAM | Individual type parameter / type variable |
 
@@ -1532,7 +1532,7 @@ The index grows automatically during Frontier Translator training: patterns that
 
 ### 5.5 Enumerated Registries (Class C)
 
-This section holds the frozen tables of the Class C meta-types (§2.3). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
+This section holds the frozen tables of the Class C meta-types (§2.3) and the code-point rule of MATH_VARIABLE (§5.5.8). Every table is append-only: an assigned ID is never reused or renumbered, ID 0x000 is invalid, and unlisted IDs are reserved. BBP-IR names an entry by its canonical name; the Compiler maps the name to the ID.
 
 #### 5.5.1 TEMPORAL (0o63) Registry
 
@@ -1564,6 +1564,110 @@ The ASPECT_FINE values 0x010–0x018 are the `fine_aspect` values of BBP-IR (§1
 | 0x003 | `PROBABLY` | Probability | probablemente, probably |
 | 0x004 | `EXCEPTIVE` | Combined with CONDITIONAL: the condition is a sole exception | a menos que, unless |
 | 0x005 | `PROPORTIONAL` | Proportional correlation between two clauses | cuanto más… más, the more… the more |
+
+#### 5.5.3 Common Rules for the Mathematical Registries
+
+The registries below identify **operations and concepts, not glyphs**. One glyph can denote several operations (× is a scalar, cross or Cartesian product; `^` is power or exclusive-or; `/` is true or truncating division), and one operation has several glyphs (− and -, × and * and ·, ≠ and `!=`). The Frontier Translator chooses the entry from the meaning; the Renderer chooses the glyph for the target notation. Columns marked *informative* never affect decoding.
+
+- **Identity in the LEMMA.** The concept_id of MATH_OPERATOR, MATH_FUNCTION, MATH_SET and MATH_CONSTANT tokens is the registry ID. FEATURES keep the flow field (bits 31–30) and the case field (bits 29–25, for an operand-like role in a sentence); bits 24–0 are reserved and MUST be 0 (operand domain, width, overflow and rounding fields are planned for v1.1).
+- **Executable.** The *Exec* column states whether the BBP Runtime evaluates the entry in v1.0 (§10.4). An expression flagged EXECUTABLE that contains an entry marked "no" produces MATH_ERROR(UNSUPPORTED) (§10.3.2).
+- **Binders.** Entries of kind *binder* bind a variable over a range or body (∑, ∏, ∫, d/dx, lim). Their operand structure is specified in v1.1; in v1.0 they are representable but never executable.
+- **OpenMath.** The OpenMath column is an informative concordance with the official OpenMath Content Dictionaries (openmath.org/cd). The semantics column of this specification is normative; OpenMath definitions are not incorporated.
+- **Programming constructs** that are not operations — assignment, member access, indexing, function arrows, match arrows — are CONTROL constructs (§16.2: ASSIGN, PROPERTY_ACCESS, INDEX_ACCESS, FUNC_DEF, LAMBDA, MATCH_ARM), not registry entries. Scope resolution `::`, error propagation `?` and type cast `as` are not assigned in v1.0.
+
+#### 5.5.4 MATH_OPERATOR (0o22) Registry
+
+| ID | Name | Kind | Arity | Semantics (normative) | Exec | OpenMath (informative) | Glyphs (informative) |
+|----|------|------|-------|-----------------------|------|------------------------|----------------------|
+| 0x001 | `add` | op | 2 | Sum in the numeric tower (§10.4.2) | yes | arith1.plus | + |
+| 0x002 | `sub` | op | 2 | Difference | yes | arith1.minus | − - |
+| 0x003 | `neg` | op | 1 | Additive inverse (unary minus) | yes | arith1.unary_minus | − - |
+| 0x004 | `mul` | op | 2 | Product of two numbers | yes | arith1.times | × * · |
+| 0x005 | `div_true` | op | 2 | Exact quotient; integer operands promote to NUM_FRACTION or NUM_REAL (§10.4.2); divisor 0 → DIVISION_BY_ZERO | yes | arith1.divide | ÷ / |
+| 0x006 | `div_trunc` | op | 2 | Integer quotient rounded toward zero (C, Rust, Zig `/` on integers) | yes | integer1.quotient | / |
+| 0x007 | `div_floor` | op | 2 | Integer quotient rounded toward −∞ (Python `//`) | yes | — | // |
+| 0x008 | `rem_trunc` | op | 2 | Remainder with the sign of the dividend: a − b·div_trunc(a, b) | yes | integer1.remainder | % |
+| 0x009 | `mod_floor` | op | 2 | Remainder with the sign of the divisor: a − b·div_floor(a, b) | yes | — | % mod |
+| 0x00A | `pow` | op | 2 | Exponentiation; v1.0 evaluates integer exponents ≥ 0 only | yes | arith1.power | ^ ** |
+| 0x010 | `eq` | relation | 2 | Equality of values | no | relation1.eq | = == |
+| 0x011 | `ne` | relation | 2 | Inequality of values | no | relation1.neq | ≠ != |
+| 0x012 | `lt` | relation | 2 | Less than | no | relation1.lt | < |
+| 0x013 | `gt` | relation | 2 | Greater than | no | relation1.gt | > |
+| 0x014 | `le` | relation | 2 | Less than or equal | no | relation1.leq | ≤ <= |
+| 0x015 | `ge` | relation | 2 | Greater than or equal | no | relation1.geq | ≥ >= |
+| 0x020 | `and_short` | op | 2 | Logical conjunction; the right operand is evaluated only if the left is true | no | logic1.and | && and ∧ |
+| 0x021 | `or_short` | op | 2 | Logical disjunction; the right operand is evaluated only if the left is false | no | logic1.or | \|\| or ∨ |
+| 0x022 | `not` | op | 1 | Logical negation | no | logic1.not | ! not ¬ |
+| 0x030 | `bit_and` | op | 2 | Bitwise AND of two's complement integers | no | — | & |
+| 0x031 | `bit_or` | op | 2 | Bitwise OR | no | — | \| |
+| 0x032 | `bit_xor` | op | 2 | Bitwise exclusive OR | no | — | ^ |
+| 0x033 | `bit_not` | op | 1 | Bitwise complement | no | — | ~ |
+| 0x034 | `shl` | op | 2 | Shift left | no | — | << |
+| 0x035 | `shr_arith` | op | 2 | Arithmetic shift right (sign-extending) | no | — | >> |
+| 0x036 | `shr_logical` | op | 2 | Logical shift right (zero-filling) | no | — | >>> |
+| 0x040 | `range_half_open` | op | 2 | Range [a, b) | no | — | .. (Rust, Zig) |
+| 0x041 | `range_closed` | op | 2 | Range [a, b] | no | — | ..= |
+
+Relations produce truth values, for which v1.0 defines no result token; they are evaluated from v1.1.
+
+#### 5.5.5 MATH_FUNCTION (0o24) Registry
+
+| ID | Name | Kind | Arity | Semantics (normative) | Exec | OpenMath (informative) | Glyphs (informative) |
+|----|------|------|-------|-----------------------|------|------------------------|----------------------|
+| 0x001 | `sqrt` | function | 1 | Principal square root, correctly rounded (IEEE 754); negative argument → DOMAIN_ERROR | yes | arith1.root | √ sqrt |
+| 0x002 | `abs` | function | 1 | Absolute value | yes | arith1.abs | \|x\| abs |
+| 0x003 | `floor` | function | 1 | Greatest integer ≤ x | yes | rounding1.floor | ⌊x⌋ floor |
+| 0x004 | `ceil` | function | 1 | Least integer ≥ x | yes | rounding1.ceiling | ⌈x⌉ ceil |
+| 0x005 | `min` | function | n ≥ 1 | Minimum | yes | minmax1.min | min |
+| 0x006 | `max` | function | n ≥ 1 | Maximum | yes | minmax1.max | max |
+| 0x010 | `exp` | function | 1 | e^x | no | transc1.exp | exp |
+| 0x011 | `ln` | function | 1 | Natural logarithm | no | transc1.ln | ln |
+| 0x012 | `log10` | function | 1 | Logarithm base 10 | no | transc1.log | log₁₀ lg |
+| 0x013 | `log2` | function | 1 | Logarithm base 2 | no | transc1.log | log₂ lb |
+| 0x014 | `log_base` | function | 2 | Logarithm of the second operand in the base of the first | no | transc1.log | log_b |
+| 0x015 | `sin` | function | 1 | Sine; argument in radians | no | transc1.sin | sin |
+| 0x016 | `cos` | function | 1 | Cosine; argument in radians | no | transc1.cos | cos |
+| 0x017 | `tan` | function | 1 | Tangent; argument in radians | no | transc1.tan | tan |
+| 0x018 | `prime_count` | function | 1 | Number of primes ≤ x | no | — | π(x) |
+| 0x020 | `sum` | binder | — | Summation over a bound variable | no | arith1.sum | ∑ |
+| 0x021 | `product` | binder | — | Product over a bound variable | no | arith1.product | ∏ |
+| 0x022 | `integral_definite` | binder | — | Definite integral | no | calculus1.defint | ∫ₐᵇ |
+| 0x023 | `integral_indefinite` | binder | — | Antiderivative | no | calculus1.int | ∫ |
+| 0x024 | `derivative` | binder | — | Derivative with respect to a bound variable | no | calculus1.diff | d/dx |
+| 0x025 | `limit` | binder | — | Limit | no | limit1.limit | lim |
+
+Transcendental functions become executable when the specification mandates a correctly rounded reference implementation (planned for v1.1).
+
+#### 5.5.6 MATH_SET (0o25) Registry
+
+| ID | Name | Kind | Arity | Semantics (normative) | Exec | OpenMath (informative) | Glyphs (informative) |
+|----|------|------|-------|-----------------------|------|------------------------|----------------------|
+| 0x001 | `elem` | relation | 2 | Membership | no | set1.in | ∈ |
+| 0x002 | `not_elem` | relation | 2 | Non-membership | no | set1.notin | ∉ |
+| 0x003 | `union` | op | 2 | Union | no | set1.union | ∪ |
+| 0x004 | `intersection` | op | 2 | Intersection | no | set1.intersect | ∩ |
+| 0x005 | `set_minus` | op | 2 | Difference | no | set1.setdiff | ∖ |
+| 0x006 | `subset_eq` | relation | 2 | Subset or equal | no | set1.subset | ⊆ ⊂ |
+| 0x007 | `subset_proper` | relation | 2 | Proper subset | no | set1.prsubset | ⊊ ⊂ |
+| 0x008 | `cartesian_product` | op | 2 | Cartesian product | no | set1.cartesian_product | × |
+
+The glyph ⊂ is used for both subset relations in different traditions; the encoder chooses the entry by meaning.
+
+#### 5.5.7 MATH_CONSTANT (0o20) Registry
+
+| ID | Name | Value (normative) | Exec | OpenMath (informative) | Glyphs (informative) |
+|----|------|-------------------|------|------------------------|----------------------|
+| 0x001 | `pi` | Ratio of a circle's circumference to its diameter | yes (binary32, correctly rounded) | nums1.pi | π |
+| 0x002 | `e` | Base of the natural logarithm | yes (binary32, correctly rounded) | nums1.e | e |
+| 0x003 | `i` | Imaginary unit | no | nums1.i | i j |
+| 0x004 | `infinity` | Unsigned infinity | no | nums1.infinity | ∞ |
+| 0x005 | `nan` | Not a number | no | nums1.NaN | NaN |
+| 0x006 | `phi` | Golden ratio (1 + √5)/2 | yes (binary32, correctly rounded) | — | φ ϕ |
+| 0x007 | `euler_gamma` | Euler–Mascheroni constant | yes (binary32, correctly rounded) | nums1.gamma | γ |
+
+#### 5.5.8 MATH_VARIABLE (0o21) — Code-Point Identifiers
+
+MATH_VARIABLE is Class B: its concept_id is the Unicode code point of the variable's symbol, a letter (General_Category L*) or a Mathematical Alphanumeric Symbol (U+1D400–U+1D7FF). A variable is a name with no intrinsic meaning, so a glyph collision cannot change an evaluation. NFKC is not applied: the encoder emits the plain letter unless the source distinguishes two variables only by style (bold vector **v** versus scalar v), in which case the styled code point is kept. Values ≥ 0x110000 are reserved for indexed and multi-letter names (v1.1). FEATURES: flow and case as for the other mathematical tokens; bits 24–0 MUST be 0.
 
 
 ### 5.6 Lexical Identifiers — Han Code Points and Synthetic Words
@@ -7919,6 +8023,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | S-2 | Aktionsart and valency assigned per use | §2.3, §3.1 | SEMANTICS SHIFT: previously "lexical properties of the verb lemma, not of its use", inferred from VerbNet class membership (§13.6.2, removed in S-1). Now they describe the verb in the sense used and are set by the Frontier Translator per token; the validator cross-checks with FEATURES are unchanged. Why: a Han verb identifier covers a broad concept core whose senses can differ in event structure and argument frame (打 'hit' vs 打電話 'phone'), so a per-character constant would be wrong for some uses (author's decision, r42). |
 | N-5 | BBP-IR lemma fields and formal examples in Han | §14.1, §14.2, §14.3, App D.2, D.3 | NORMATIVE CHANGE: `value` (lexical meta-types) and `verb_lemma` are Han lemmas — one ideograph or a lexicalised two-ideograph word. The §14.3 example now uses 溫度, 系統, 警報, 啟動 with their synthetic identifiers; vectors UAT-1 (給), UAT-2 (啟動) and UET-1 (溫度) are rebuilt and UET-3 (牛, natural_gender=FEMININE) is added. Also FIXES in those vectors: Aktionsart/valency codes now follow §2.3 (UAT-1 used 011 for ACCOMPLISHMENT/DITRANSITIVE, defined as 100; UAT-2 and §14.3 used 010 for ACHIEVEMENT/TRANSITIVE, defined as 011), UAT-1's LEMMA shifts were wrong (3<<28 written as 0x03000000) and its FEATURES sum was 0x380097C0 instead of 0x380096C0. A note in §14 states that lemma labels in illustrative listings elsewhere are glosses. |
 | N-6 | Numeric values wrapped; value tokens carry no flow | §4.4, §5.0, §5.1, §10.1, §10.2, §10.3.3 J6–J7, §14.3, §15.5.1, App D.6 (new), App F | NORMATIVE CHANGE: §10.1 puts a 32-bit value in all FEATURES bits, but §10.2 also set flow (LITERAL, START, END) on NUM_NATURAL and NUM_FRACTION tokens, so the spec's own values misparsed (−42 = 0xFFFFFFD6 read as flow=LITERAL; π = 0x40490FDB as START). Value tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL) are now always UNIT with no flow field, and the parser reads the meta-type first. Large fractions and large integers are wrapped by the new NUM_BLOCK meta-type (0o17, Class B; kind FRACTION, BIG_NATURAL, BIG_INTEGER) whose tokens use the standard Entity FEATURES; NUM_COMPLEX, which has no inline value, stays the complex-number wrapper. Also FIXES: §14.3 Token 3 used the pre-r33 layout (value in LEMMA, case in FEATURES) and is now LEMMA 0x10600000 / FEATURES 0x00000064; Appendix F annotated numeric tokens with cases (including the undefined `INST`), now removed; §15.5.1 gave the magnitude field 5 bits instead of 4. New vectors D.6 (−42, π, a wrapped fraction). |
+| N-7 | Mathematical registries | §5.1, §5.5.3–§5.5.8 (new) | NORMATIVE CHANGE: the identity of MATH_OPERATOR, MATH_FUNCTION, MATH_SET and MATH_CONSTANT tokens is a registry ID in the LEMMA (the spec contradicted itself: §14.3 used the LEMMA, §16.5 and §12.0.2 a FEATURES payload whose codes 0–15 were never enumerated). Registries are keyed by operation, not glyph: integer division and remainder are split (div_trunc, div_floor, rem_trunc, mod_floor), ÷ is div_true per §10.4.2, unary minus is distinct, shifts are split, ranges are half-open or closed, ∑ ∏ ∫ d/dx lim are binders. Each row states arity, normative semantics and v1.0 executability; OpenMath symbols and display glyphs are informative only. MATH_VARIABLE uses the code point of its letter (no NFKC). FEATURES of these tokens keep flow and case; bits 24–0 are reserved. |
 
 ### Changelog (r40 → r41)
 
