@@ -600,7 +600,7 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `TYPE_PARAM` (0o27), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
 **Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid, and an ID not assigned in the stream's specification version is a CRITICAL error. Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
@@ -931,7 +931,7 @@ padding_bytes  = bytes_to_read - valid_bytes   (all must be 0x00)
 
 Token indexing counts only logical tokens (opening and closing tokens), not the raw byte chunks.
 
-**Encoder rule.** Encoders MUST NOT use LITERAL blocks for concepts expressible by a lexical identifier (§5.6) or a dictionary entry (§13.6). LITERAL blocks are reserved for: (a) permanent rigid designators (§13.6.3); (b) numeric values exceeding the 32-bit FEATURES range (§10.2); (c) the other uses defined by their sections (code literals, Extended References, EV_OTHER_LITERAL).
+**Encoder rule.** Encoders MUST NOT use LITERAL blocks for concepts expressible by a lexical identifier (§5.6) or a dictionary entry (§13.6). LITERAL blocks are reserved for: (a) permanent rigid designators (§13.6.3); (b) numeric values exceeding the 32-bit FEATURES range (NUM_BLOCK, §10.2); (c) the other uses defined by their sections (code literals, Extended References, EV_OTHER_LITERAL).
 
 ### 4.5 Case Field (bits 25–29)
 
@@ -1121,9 +1121,9 @@ The class of every meta-type is declared normatively in the table below; this ta
 | Class | Canonical members |
 |-------|---------|
 | Referential (Class A) | NAME_PERSON, NAME_PLACE, NAME_ORG, NAME_BRAND, NAME_WORK, NAME_EVENT (0o30–0o35); SCI_BIOLOGY, SCI_TAXONOMY, SCI_CHEMISTRY, SCI_PHYSICS, SCI_ASTRONOMY, SCI_MEDICINE (0o40–0o45); LANG_HUMAN, LANG_COMPILED, LANG_INTERPRETED, LANG_WEB, LANG_QUERY, LANG_MARKUP, LANG_MACHINE (0o50–0o56) |
-| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL (0o10–0o16); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26), TYPE_PARAM (0o27); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
+| Self-descriptive (Class B) | NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_COMPLEX, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL, NUM_BLOCK (0o10–0o17); MATH_VARIABLE (0o21), MATH_EXPRESSION (0o23), TYPE_EXPR (0o26), TYPE_PARAM (0o27); LIVING_ENTITY (0o46); DISAMBIGUATION (0o60), REFERENCE (0o61), CONDITIONAL (0o62), EVIDENTIAL (0o65), CONTROL (0o66), PRESUPPOSITION (0o67); HYPOTHESIS, CONCLUSION, RETRACTION, EVIDENCE, QUERY, INFERENCE_STEP, CONFIDENCE (0o70–0o76); UNKNOWN (0o77) |
 | Enumerated (Class C) | DICT_WORD, PRONOUN, ADJECTIVE, ADVERB, CONJUNCTION, INTERJECTION, QUANTIFIER, MODIFIER (0o00–0o07) and the verb_id of Action Tokens (§5.6); MATH_CONSTANT (0o20), MATH_OPERATOR (0o22), MATH_FUNCTION (0o24), MATH_SET (0o25), TEMPORAL (0o63), MODAL (0o64) |
-| Reserved (no class) | 0o17, 0o36, 0o37, 0o47, 0o57 — MUST NOT appear in a stream |
+| Reserved (no class) | 0o36, 0o37, 0o47, 0o57 — MUST NOT appear in a stream |
 
 **Validator rule (V-METATYPE-CLASS — restatement):** Defined in §2.3. Any meta-type present in a binary stream whose class is not declared in this specification MUST be treated as `UNKNOWN` (0o77). Severity: CRITICAL.
 
@@ -1156,7 +1156,7 @@ The class of every meta-type is declared normatively in the table below; this ta
 | 12 | 0o14 | NUM_FRACTION | Rational p/q |
 | 13 | 0o15 | NUM_ORDINAL | "First", "second", "third" |
 | 14 | 0o16 | NUM_CARDINAL | Spelled-out numbers |
-| 15 | 0o17 | *Reserved* | Future numeric type |
+| 15 | 0o17 | NUM_BLOCK | Wrapper block for large fractions and large integers (§10.2) |
 
 #### Group 2 (0o2x) — Mathematics and Types
 
@@ -2051,6 +2051,8 @@ Numeric tokens:     LEMMA = mathematical class  FEATURES = the value itself (32-
 
 A number has no case, animacy, determiner, or noun class. Its semantically relevant properties are mathematical: sign, order of magnitude, parity. These are encoded in the LEMMA. The value occupies all 32 FEATURES bits.
 
+**Value tokens carry no flow field (normative).** Tokens of the value-bearing meta-types — NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL — are always logical UNIT tokens: FEATURES bits 31–30 belong to the value, not to the flow field of §4.3. A parser MUST read the meta-type before interpreting FEATURES bits 31–30. A numeric value that needs more than one token is wrapped in a block whose delimiters are NUM_COMPLEX or NUM_BLOCK tokens (§10.2), which carry no value and use the standard Entity FEATURES layout.
+
 **LEMMA layout — numeric tokens:**
 
 ```
@@ -2078,7 +2080,8 @@ LEMMA (32b):
 | NUM_INTEGER (0o11) | Two's complement signed 32-bit | −2,147,483,648 – +2,147,483,647 |
 | NUM_REAL (0o12) | IEEE 754 single precision (float32) | ±3.4×10³⁸, ~7 significant digits |
 | NUM_FRACTION (0o14) | bits 31–16: numerator (uint16); bits 15–0: denominator (uint16, ≠0) | Any p/q where p,q ≤ 65535 |
-| NUM_COMPLEX (0o13) | Does not fit inline → composicional START/END block (two NUM_REAL tokens) | — |
+| NUM_COMPLEX (0o13) | No inline value: block delimiter around two NUM_REAL tokens; standard Entity FEATURES (flow, grammar) | — |
+| NUM_BLOCK (0o17) | No inline value: block delimiter for large fractions and large integers; standard Entity FEATURES (§10.2) | — |
 
 **Embedding geometry by construction.** The compositional field-level embeddings mandated in §15.5.1 ensure that numeric tokens with related mathematical properties share sub-embeddings:
 - Same sign → same sign sub-embedding
@@ -2130,23 +2133,40 @@ The outer NUM_COMPLEX tokens carry the meta-type and flow control. The inner NUM
 
 **Part ordering convention (normative).** Within a NUM_COMPLEX START/END block, the FIRST inner NUM_REAL token encodes the **real part** and the SECOND inner NUM_REAL token encodes the **imaginary part**. This ordering is fixed and non-negotiable. An encoder that emits the imaginary part first produces a semantically incorrect stream (representing the complex conjugate) even if it is structurally valid. See Axiom J5.
 
+**NUM_BLOCK (0o17) — wrapper for large values (normative).** Value tokens cannot carry flow (§10.1), so values that need a block are wrapped in NUM_BLOCK tokens. NUM_BLOCK is Class B:
+
+```
+LEMMA (32b):
+  bit  31     : 0                (Entity discriminator)
+  bits 30-25  : 0o17             (NUM_BLOCK)
+  bits 24-22  : kind (3b)        001 = FRACTION     (two inner value tokens)
+                                 010 = BIG_NATURAL  (LITERAL: unsigned, big-endian)
+                                 011 = BIG_INTEGER  (LITERAL: two's complement, big-endian)
+                                 000, 100–111 reserved
+  bits 21-0   : reserved (0)
+FEATURES      : standard Entity layout (§4.1): flow; byte length on a LITERAL
+                opening token (§4.4); grammatical fields on the END token
+```
+
 **Large integers — LITERAL block.** For integer values exceeding the 32-bit FEATURES range:
 
 ```
-[NUM_NATURAL, flow=LITERAL, FEATURES=8]      → 64-bit unsigned integer
-[raw bytes: 00 00 00 01 00 00 00 00]         → value 4,294,967,296 (> 32-bit range)
-[NUM_NATURAL, flow=END,     FEATURES=0]
+[NUM_BLOCK kind=BIG_NATURAL, flow=LITERAL, FEATURES=8]   → 64-bit unsigned integer
+[raw bytes: 00 00 00 01 00 00 00 00]                     → value 4,294,967,296 (> 32-bit range)
+[NUM_BLOCK kind=BIG_NATURAL, flow=END,     FEATURES=0]
 ```
+
+Negative large integers use kind=BIG_INTEGER with a two's complement byte string.
 
 LITERAL blocks for numeric types are now rare: only integers exceeding 32-bit range (outside cryptography and combinatorics) require them. For NUM_REAL, the previous requirement of an 8-byte IEEE 754 double LITERAL is eliminated — float32 inline is sufficient for the vast majority of scientific and engineering applications. For NUM_COMPLEX, the LITERAL form is replaced by the compositional START/END block above.
 
-**Large fractions — compositional START/END block (normative).** When the numerator or denominator of a fraction exceeds 16 bits (absolute value > 65535), NUM_FRACTION uses a compositional block analogous to NUM_COMPLEX:
+**Large fractions — compositional START/END block (normative).** When the numerator or denominator of a fraction exceeds 16 bits (absolute value > 65535), the fraction is a NUM_BLOCK of kind FRACTION:
 
 ```
-[NUM_FRACTION, flow=START]
+[NUM_BLOCK kind=FRACTION, flow=START]
   [NUM_INTEGER, FEATURES=<numerator as int32>]     → signed: allows negative fractions
   [NUM_NATURAL, FEATURES=<denominator as uint32>]  → always positive, MUST NOT be zero
-[NUM_FRACTION, flow=END, FEATURES=<grammatical fields if applicable>]
+[NUM_BLOCK kind=FRACTION, flow=END, FEATURES=<grammatical fields if applicable>]
 ```
 
 The first inner token MUST be NUM_INTEGER (carrying the numerator as a signed 32-bit value), the second MUST be NUM_NATURAL (carrying the denominator as an unsigned 32-bit value). The sign of the fraction resides in the numerator; the denominator is always positive. Denominators of zero are structurally invalid.
@@ -2253,13 +2273,13 @@ J5: Within a NUM_COMPLEX START/END block, the FIRST inner NUM_REAL token MUST
     conjugate — semantically incorrect even if structurally valid.
     SEVERITY: CRITICAL (error)
 
-J6: (NUM_FRACTION extended block structure) A NUM_FRACTION START/END block
+J6: (Extended fraction block structure) A NUM_BLOCK of kind FRACTION
     MUST contain exactly two tokens: the first MUST be NUM_INTEGER (numerator),
     the second MUST be NUM_NATURAL (denominator). The denominator MUST NOT be
     zero. Any other structure is a CRITICAL error.
     SEVERITY: CRITICAL (error)
 
-J7: (NUM_FRACTION inline preference) A NUM_FRACTION START/END block whose
+J7: (NUM_FRACTION inline preference) A NUM_BLOCK of kind FRACTION whose
     numerator and denominator both fit in 16 bits (|numerator| ≤ 65535 and
     denominator ≤ 65535) is non-conformant. The inline form MUST be used
     instead. Auto-correct: replace with inline NUM_FRACTION token.
@@ -4415,8 +4435,7 @@ The `value` field maps directly to the 16-value normative evidentiality inventor
   },
   {
     "type": "ENTITY", "meta_type": "NUM_NATURAL", "value": 100,
-    "flow": "UNIT",
-    "declension": { "case": "ABS", "number": "SINGULAR", "determiner": "NONE" }
+    "flow": "UNIT"
   },
   {
     "type": "ENTITY", "meta_type": "MATH_EXPRESSION",
@@ -4470,11 +4489,11 @@ Token 2: MATH_OPERATOR(0o22=18) UNIT, concept=5 (operator ">")
   FEATURES: 0x00000000          flow=UNIT, no grammar
   → [0x24000005][0x00000000]
 
-Token 3: NUM_NATURAL(0o10=8) UNIT, value=100, ABS, SINGULAR, NONE
-  LEMMA:    (0<<31)|(8<<25)|100 = 0x10000064
-  FEATURES: (0<<30)|(1<<25)|(1<<22)|(0<<18) = 0x02400000
-                                               flow=UNIT, case=ABS(1), num=SINGULAR, det=NONE
-  → [0x10000064][0x02400000]
+Token 3: NUM_NATURAL(0o10=8), value=100 (§10.1: no case, no flow field)
+  LEMMA:    (0<<31)|(8<<25)|(0<<24)|(6<<20)|(0<<19) = 0x10600000
+                                               sign=0, magnitude=floor(log₂ 100)=6, parity=even
+  FEATURES: 0x00000064                         value=100 (uint32)
+  → [0x10600000][0x00000064]
 
 Token 4: MATH_EXPRESSION(19) END, MOT, SINGULAR, NONE
   LEMMA:    (0<<31)|(19<<25)|0  = 0x26000000
@@ -5181,7 +5200,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (5b), parity (1b) for NUM_* types; kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY.
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types; kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY.
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -7218,6 +7237,40 @@ Wire cost: 24 bytes (8 LEMMA+FEATURES + 8 raw+padding + 8 END token) vs. 8 bytes
 standard inline REFERENCE. Extended form is used when logical index > 22 bits.
 ```
 
+### D.6 Numeric Token Test Vectors
+
+Value tokens are UNIT by definition and carry no flow field (§10.1).
+
+```
+Vector NUM-1: −42 (NUM_INTEGER)
+  LEMMA:    (0<<31)|(9<<25)|(1<<24)|(5<<20)|(0<<19) = 0x13500000
+            meta=NUM_INTEGER(0o11), sign=1, magnitude=floor(log₂ 42)=5, parity=even
+  FEATURES: 0xFFFFFFD6                         −42, two's complement
+            (bits 31–30 = 11 are value bits, not flow=LITERAL)
+  Wire: [0x13500000][0xFFFFFFD6]
+
+Vector NUM-2: π (NUM_REAL)
+  LEMMA:    (0<<31)|(10<<25)|(0<<24)|(1<<20)   = 0x14100000
+            meta=NUM_REAL(0o12), sign=0, magnitude=1, parity reserved=0
+  FEATURES: 0x40490FDB                         IEEE 754 float32
+            (bits 31–30 = 01 are value bits, not flow=START)
+  Wire: [0x14100000][0x40490FDB]
+
+Vector NUM-3: −100000/3 (NUM_BLOCK kind=FRACTION, §10.2)
+  Token 0: NUM_BLOCK START
+    LEMMA:    (15<<25)|(1<<22) = 0x1E400000    meta=NUM_BLOCK(0o17), kind=FRACTION(001)
+    FEATURES: (1<<30)          = 0x40000000    flow=START
+  Token 1: NUM_INTEGER numerator
+    LEMMA:    (9<<25)|(1<<24)|(15<<20) = 0x13F00000   sign=1, magnitude=16 clamped to 15, parity=even
+    FEATURES: 0xFFFE7960                       −100000
+  Token 2: NUM_NATURAL denominator
+    LEMMA:    (8<<25)|(1<<20)|(1<<19)  = 0x10180000   magnitude=1, parity=odd
+    FEATURES: 0x00000003                       3
+  Token 3: NUM_BLOCK END
+    LEMMA:    0x1E400000
+    FEATURES: (2<<30)          = 0x80000000    flow=END, no grammatical fields
+```
+
 ---
 
 
@@ -7439,18 +7492,18 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
 [CONTROL, REASONING_START, flow=START]
 
   [HYPOTHESIS, flow=START, FEATURES=0x001]           → PROPOSITION, priority=0, id=1
-    [NUM_NATURAL, FEATURES=42, ABS, SINGULAR, DEF]
+    [NUM_NATURAL, FEATURES=42]
     [ADJECTIVE, "prime", ABS, SINGULAR, DEF]            → FEATURES = dict_id for "prime"
     [UAT: "be", NOR, PRES, IMPERF, AFF, IND, S:HURA]
   [HYPOTHESIS, flow=END]
 
   [EVIDENCE, flow=START, FEATURES=0x301]             → COMPUTATION, weight=0, id=1
     [MATH_EXPRESSION, flow=START]
-      [NUM_NATURAL, FEATURES=42, ABS]
+      [NUM_NATURAL, FEATURES=42]
       [MATH_OPERATOR, FEATURES=%]
-      [NUM_NATURAL, FEATURES=2, INST]
+      [NUM_NATURAL, FEATURES=2]
       [MATH_OPERATOR, FEATURES===]
-      [NUM_NATURAL, FEATURES=0, ABS]
+      [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
   [EVIDENCE, flow=END]
 
@@ -7459,7 +7512,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
 
   [INFERENCE_STEP, FEATURES=0x001, flow=UNIT]        → DEDUCTIVE: MODUS_TOLLENS
   [CONCLUSION, flow=START, FEATURES=0x311]           → STRONG, basis=1, id=1
-    [NUM_NATURAL, FEATURES=42, ABS, SINGULAR, DEF]
+    [NUM_NATURAL, FEATURES=42]
     [ADJECTIVE, "prime", ABS, SINGULAR, DEF]
     [UAT: "be", NOR, PRES, IMPERF, NEG, IND, S:HURA]
       → "42 is not prime"
@@ -7486,7 +7539,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x601]             → CONSTRAINT, weight=0, id=1
     — BBP-NL: "The counter variable is decremented by 1 each iteration" —
     [DICT_WORD, "counter", ERG, SINGULAR, DEF]
-    [NUM_NATURAL, FEATURES=1, INST]
+    [NUM_NATURAL, FEATURES=1]
     [DICT_WORD, "iteration", INE, SINGULAR, INDEF]
     [UAT: "decrement", NOR-NORK, PRES, IMPERF, AFF, PASSIVE, IND, S:HURA, O:HURA]
   [EVIDENCE, flow=END]
@@ -7516,7 +7569,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
        must eventually reach 0" —
     [DICT_WORD, "number", ABS, PLURAL, DEF]
     [ADJECTIVE, "natural", ABS]
-    [NUM_NATURAL, FEATURES=0, ALL_TERM]
+    [NUM_NATURAL, FEATURES=0]
     [UAT: "reach", NOR-NORK, FUT, PERF, AFF, IND, S:HAIEK, O:HURA]
   [EVIDENCE, flow=END]
 
@@ -7582,7 +7635,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     — BBP-AST: trace showing factorial(-1) → infinite recursion —
     [CONTROL, FUNC_CALL, flow=START]
       [REFERENCE, FEATURES→"factorial"]
-      [NUM_INTEGER, FEATURES=-1, ABS]                → negative input
+      [NUM_INTEGER, FEATURES=-1]                → negative input
     [CONTROL, FUNC_CALL, flow=END]
     — n=-1, n≤1 is true, returns 1... wait —
   [EVIDENCE, flow=END]
@@ -7865,6 +7918,7 @@ Normative revision. Replaces English canonical lemma labels with a Han lexical c
 | C-8 | Remaining lexical-dictionary mentions aligned | §5.2.3, §13.2.1 K5, §13.5, §15.3.5, §15.4.3, §15.4.4, §15.7, App C, App D.4 | FIX (follow-up of S-1): training head 3, the synthesis pipeline, bootstrap dictionary growth, Axiom K5, roadmap items, the Appendix C bit maps and vector EV-1 (verb_id = U+4F86 來) now refer to Han identifiers for lexical concepts and to the dictionary only for Class A. |
 | S-2 | Aktionsart and valency assigned per use | §2.3, §3.1 | SEMANTICS SHIFT: previously "lexical properties of the verb lemma, not of its use", inferred from VerbNet class membership (§13.6.2, removed in S-1). Now they describe the verb in the sense used and are set by the Frontier Translator per token; the validator cross-checks with FEATURES are unchanged. Why: a Han verb identifier covers a broad concept core whose senses can differ in event structure and argument frame (打 'hit' vs 打電話 'phone'), so a per-character constant would be wrong for some uses (author's decision, r42). |
 | N-5 | BBP-IR lemma fields and formal examples in Han | §14.1, §14.2, §14.3, App D.2, D.3 | NORMATIVE CHANGE: `value` (lexical meta-types) and `verb_lemma` are Han lemmas — one ideograph or a lexicalised two-ideograph word. The §14.3 example now uses 溫度, 系統, 警報, 啟動 with their synthetic identifiers; vectors UAT-1 (給), UAT-2 (啟動) and UET-1 (溫度) are rebuilt and UET-3 (牛, natural_gender=FEMININE) is added. Also FIXES in those vectors: Aktionsart/valency codes now follow §2.3 (UAT-1 used 011 for ACCOMPLISHMENT/DITRANSITIVE, defined as 100; UAT-2 and §14.3 used 010 for ACHIEVEMENT/TRANSITIVE, defined as 011), UAT-1's LEMMA shifts were wrong (3<<28 written as 0x03000000) and its FEATURES sum was 0x380097C0 instead of 0x380096C0. A note in §14 states that lemma labels in illustrative listings elsewhere are glosses. |
+| N-6 | Numeric values wrapped; value tokens carry no flow | §4.4, §5.0, §5.1, §10.1, §10.2, §10.3.3 J6–J7, §14.3, §15.5.1, App D.6 (new), App F | NORMATIVE CHANGE: §10.1 puts a 32-bit value in all FEATURES bits, but §10.2 also set flow (LITERAL, START, END) on NUM_NATURAL and NUM_FRACTION tokens, so the spec's own values misparsed (−42 = 0xFFFFFFD6 read as flow=LITERAL; π = 0x40490FDB as START). Value tokens (NUM_NATURAL, NUM_INTEGER, NUM_REAL, NUM_FRACTION, NUM_ORDINAL, NUM_CARDINAL) are now always UNIT with no flow field, and the parser reads the meta-type first. Large fractions and large integers are wrapped by the new NUM_BLOCK meta-type (0o17, Class B; kind FRACTION, BIG_NATURAL, BIG_INTEGER) whose tokens use the standard Entity FEATURES; NUM_COMPLEX, which has no inline value, stays the complex-number wrapper. Also FIXES: §14.3 Token 3 used the pre-r33 layout (value in LEMMA, case in FEATURES) and is now LEMMA 0x10600000 / FEATURES 0x00000064; Appendix F annotated numeric tokens with cases (including the undefined `INST`), now removed; §15.5.1 gave the magnitude field 5 bits instead of 4. New vectors D.6 (−42, π, a wrapped fraction). |
 
 ### Changelog (r40 → r41)
 
