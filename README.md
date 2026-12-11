@@ -69,6 +69,8 @@ What BBP retains from Euskera is not the mechanism but the insight: explicit rol
 
 BBP-64 extends this universally, incorporating typological coverage from languages worldwide: evidentiality systems from Quechua and Tibetan (16 values), Bantu noun class systems covering Swahili and Zulu, three-dimensional honorific register from Japanese keigo and Korean speech levels, the Silverstein animacy hierarchy, and 29 explicit cases covering semantic distinctions absent from any individual natural language.
 
+In the end, BBP is the fusion of a very rich grammar with the Chinese lexicon written in Han characters (see [A Han Lexical Core](#a-han-lexical-core) below). Basque seeded the grammar with explicit role-marking, which remains its core, but the grammar itself is pan-linguistic, as above. The lexicon is Chinese: an uninflected character carries the concept, and BBP's explicit grammar supplies exactly the context Chinese leaves implicit. The name stays *Basque* because that is where the design began.
+
 ---
 
 ## A Han Lexical Core
