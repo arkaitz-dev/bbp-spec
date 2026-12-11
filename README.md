@@ -25,7 +25,7 @@ By combining these tokens, systems exchange **structured semantic primitives** i
 
 BBP does not eliminate natural language; it confines it to the human interface layer. The protocol defines a three-tier ecosystem:
 
-1. **Frontier Translators (NL ↔ BBP):** Specialized LLMs trained exclusively to translate human language into BBP-IR (a JSON intermediate representation) and back. They perform the hard disambiguation work once, at the boundary. They are the *only* components that ever touch natural language text.
+1. **Frontier Translator (NL ↔ BBP):** One multilingual LLM trained exclusively to translate any human language into BBP-IR (a JSON intermediate representation) and back. Its training labels are built through a Chinese lexical pivot and other pivot languages that add the grammatical nuances each one forces; in production it reads the original directly. It performs the hard disambiguation work once, at the boundary. It is the *only* component that ever touches natural language text.
 2. **Core Cognitive Engine:** A purpose-built LLM that ingests and emits only 64-bit BBP streams. Its tokenizer consumes typed semantic tokens; its vocabulary is the structured space of valid token combinations. The hypothesis is that reasoning over explicit, role-marked semantic structure produces measurable advantages over reasoning in natural language tokens — a claim the specification frames as falsifiable and testable, not assumed.
 3. **Inter-Agent Protocol:** Agents that share BBP communicate by transmitting binary streams directly over the wire. No natural language involved, no parsing uncertainty, no pronoun resolution ambiguity.
 
