@@ -2,7 +2,7 @@
 
 ## Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
 
-**Version:** 1.0-draft-r43  
+**Version:** 1.0-draft-r44  
 **Date:** 2026-12-11  
 **Author:** Arkaitz Múgica <me@arkaitz.dev>  
 **Status:** Working Draft
@@ -2189,26 +2189,19 @@ Cataphoric constructions ("When **him** I saw, **Juan** was crying") place a pro
 
 #### 8.4.1 Mechanism
 
-1. **Emit PLACEHOLDER pronoun:** The Teacher LLM emits a PRONOUN UET (0o01) with determiner=PLACEHOLDER (0xA). The FEATURES encodes a **local placeholder ID** (0-4095), unique within the current sentence.
+1. **Emit PLACEHOLDER pronoun:** The encoder emits a PRONOUN UET (0o01) with determiner=PLACEHOLDER (0xA). Its LEMMA and FEATURES are those of a plain pronoun: the FEATURES carry its own case, number and the PLACEHOLDER determiner. It carries no identifier.
 
 2. **Emit the referent:** Later in the stream, the actual referent appears as a normal UET.
 
-*(Pending: this subsection still uses the pre-BBP-64 "Deklinabidea" wording. Under §11.5 the selector 0x041 lives in the LEMMA and the payload in FEATURES bits 29–0. Its redesign is deferred to the Frontier Translator's Chinese-pivot strategy.)*
-
-3. **Emit PLACEHOLDER_RESOLVE:** Immediately after the referent, a CONTROL UET with FEATURES=PLACEHOLDER_RESOLVE (0x041) is emitted. Its Deklinabidea encodes the resolution target:
+3. **Emit PLACEHOLDER_RESOLVE:** Immediately after the referent, a CONTROL UET with selector PLACEHOLDER_RESOLVE (0x041, §11.5) and flow=UNIT is emitted. Its payload is the backward distance to the PLACEHOLDER pronoun it resolves:
 
 ```
-┌────────────────────────────────────────────────────────┐
-│  PLACEHOLDER_RESOLVE Deklinabidea (11 bits)             │
-├──────────────────────┬─────────────────────────────────┤
-│  Bits 6-10 (case)    │  Placeholder ID high bits (5b)  │
-│  Bits 4-5 (number)   │  Placeholder ID mid bits (2b)   │
-│  Bits 0-3 (det)      │  Placeholder ID low bits (4b)   │
-│                       │  Combined: 11 bits → 0-2047     │
-└──────────────────────┴─────────────────────────────────┘
+LEMMA:    bit 31 = 0 | bits 30–25 = CONTROL (0o66) | bits 24–0 = selector 0x041
+FEATURES: bits 31–30 = flow (UNIT) | bits 29–0 = d
+          d = (logical index of the PLACEHOLDER_RESOLVE) − (logical index of the PLACEHOLDER pronoun)
 ```
 
-The 11 Deklinabidea bits are **reinterpreted** as the placeholder ID (0-2047) being resolved. The parser locates the PLACEHOLDER UET with that ID and binds it to the referent that immediately precedes the PLACEHOLDER_RESOLVE token.
+The distance counts logical tokens, as for REFERENCE (§8.1): raw LITERAL bytes are not counted. Because the pronoun precedes the referent, which precedes the PLACEHOLDER_RESOLVE, d ≥ 2. The parser locates the PLACEHOLDER pronoun d tokens back and binds it to the referent that immediately precedes the PLACEHOLDER_RESOLVE token.
 
 #### 8.4.2 Example
 
@@ -2217,23 +2210,23 @@ The 11 Deklinabidea bits are **reinterpreted** as the placeholder ID (0-2047) be
 ```
 Token 0: [CONTROL, SENT_START, flow=START]
 Token 1: [TEMPORAL, "cuando", flow=START]
-Token 2: [él, PRONOUN, ABS, SINGULAR, PLACEHOLDER]         → placeholder ID=0 (FEATURES=0)
+Token 2: [él, PRONOUN, ABS, SINGULAR, PLACEHOLDER]         → cataphoric pronoun, no identifier
 Token 3: [ver, UAT, NOR-NORK, PAST, PERF, S:1s, O:3s]
 Token 4: [TEMPORAL, flow=END]
 Token 5: [Juan, NAME_PERSON, flow=LITERAL, FEATURES=4]
          [raw: 4A 75 61 6E 00 00 00 00]               → "Juan" (4 bytes content + 4 bytes 0x00 padding = 8 bytes)
 Token 6: [NAME_PERSON, flow=END, ABS, SINGULAR, DEF]
-Token 7: [CONTROL, PLACEHOLDER_RESOLVE, flow=UNIT]     → deklinabidea bits = 0 → resolves placeholder #0
-                                                          binds to token 5 (preceding referent)
+Token 7: [CONTROL, PLACEHOLDER_RESOLVE, d=5, flow=UNIT] → resolves the PLACEHOLDER at token 7 − 5 = 2
+                                                          and binds it to the preceding referent (tokens 5–6); test vector PH-1 (App D.3)
 Token 8: [llorar, UAT, NOR, PAST, IMPERF, S:3s]
-Token 9: [CONTROL, flow=END]                            → sentence end
+Token 9: [CONTROL, SENT_END, flow=END]                  → sentence end
 ```
 
 #### 8.4.3 Constraints
 
 1. **Sentence scope:** All PLACEHOLDERs MUST be resolved before the enclosing SENTENCE_END. A parser encountering SENTENCE_END with unresolved PLACEHOLDERs MUST emit an error.
-2. **Single-pass compatible:** The parser maintains a small table of unresolved placeholders (keyed by ID). On PLACEHOLDER_RESOLVE, binding is O(1). No look-ahead is required.
-3. **Maximum IDs:** 2,048 placeholders per sentence (11-bit ID space). In practice, cataphora rarely exceeds 1-2 per sentence.
+2. **Single-pass compatible:** The parser keeps the logical indices of the unresolved PLACEHOLDER pronouns of the current sentence. On PLACEHOLDER_RESOLVE, the distance selects one of them and binding is O(1). No look-ahead is required.
+3. **Valid target:** The token d positions back MUST be a PLACEHOLDER pronoun of the same sentence that is not yet resolved; otherwise the parser MUST emit an error. d ranges over 2 … 2³⁰−1, far beyond any sentence. In practice, cataphora rarely exceeds 1-2 per sentence.
 4. **Backward compatible:** Parsers that do not implement PLACEHOLDER support will see PRONOUN tokens with an unrecognized determiner (0xA). Graceful degradation: the pronoun is treated as a bare pronoun with no coreference link (semantically lossy but structurally valid).
 5. **No nesting:** A PLACEHOLDER cannot itself be the target of another PLACEHOLDER. Chains are resolved sequentially.
 
@@ -2890,7 +2883,7 @@ CONTROL tokens carry no grammatical fields. The END token of a CONTROL block car
 | 0x020–0x02F | **Register** | 32=neutral, 33=intimate, 34=casual, 35=formal, 36=honorific, 37=humble |
 | 0x030 | **HONORIFIC_CONTEXT** | 48=HONORIFIC_CONTEXT — optional role-assignment metadata for Frontier Renderers in keigo contexts; see §4.11 and §11.5.1 |
 | 0x031–0x03F | **Compositionality** | 49=serial_verb, 50=coordination, 51=subordination, 52=apposition |
-| 0x040–0x04F | **Extensions** | 64=RESERVED (Legacy VOCAB_PAGE), 65=placeholder_resolve (Section 8.4) |
+| 0x040–0x04F | **Extensions** | 64=RESERVED (Legacy VOCAB_PAGE), 65=placeholder_resolve (Section 8.4; payload: backward distance to the PLACEHOLDER pronoun) |
 | 0x050 | **STATE_CHECKPOINT** | Periodic nesting state snapshot (Section 11.7) |
 | 0x051 | **KEYFRAME** | Heavy checkpoint with entity table (Section 11.8) |
 | 0x052 | **PROFILE** | Encoder provenance tag (informative). Payload 0x000 = Frontier Translator (Teacher LLM); 0x001 = deterministic parser (§13.1.1). MUST NOT be used to declare a protocol subset. Receivers MUST accept all valid BBP-64 tokens regardless of PROFILE value. See §2.8. |
@@ -3953,8 +3946,8 @@ B4: LITERAL.FEATURES MUST be > 0
 B5: Empty blocks (START immediately followed by END) are invalid
     SEVERITY: MINOR (warning, auto-remove)
 
-B6: Every PLACEHOLDER (det=0xA) MUST have a corresponding
-    PLACEHOLDER_RESOLVE before SENTENCE_END
+B6: Every PLACEHOLDER (det=0xA) MUST be the target of exactly one
+    PLACEHOLDER_RESOLVE (by its backward distance, §8.4.1) before SENTENCE_END
     SEVERITY: CRITICAL (error)
 
 B7: native verb feature field UETs (EVIDENTIAL, TEMPORAL with func=ASPECT_FINE)
@@ -4650,7 +4643,6 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
     "determiner": "NONE | DEF | INDEF | PROX | MED | DIST | INTER | UNIV | EXIST | NEG | PLACEHOLDER"
   },
   "reference_target": null,
-  "placeholder_id": null,
   "raw_content": null
 }
 ```
@@ -4662,7 +4654,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 - `executable`: Only for a MATH_EXPRESSION token with flow=START; `true` compiles to FEATURES bit 0 = 1 (§10.3.1). Omitted means `false`.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
 - `reference_target`: Only for meta_type=REFERENCE. 0-based absolute logical token index of the referent. The Compiler writes the backward distance (current index − target) to LEMMA concept_id, or an Extended Reference when the distance exceeds 2²⁵−1 (§8.1, §8.5).
-- `placeholder_id`: Only for determiner=PLACEHOLDER. Local placeholder ID (0-2047).
+- A PLACEHOLDER pronoun (determiner=PLACEHOLDER) needs no extra field. Its PLACEHOLDER_RESOLVE is a CONTROL object `{ "type": "CONTROL", "control_function": "PLACEHOLDER_RESOLVE", "flow": "UNIT", "placeholder_target": n }`, where `placeholder_target` is the 0-based absolute logical token index of the pronoun. The Compiler writes the backward distance (current index − target) to FEATURES bits 29–0 (§8.4.1).
 
 **TYPE_EXPR and TYPE_PARAM encoding in BBP-IR.** These meta-types use the standard Entity Object schema with no new fields. The `meta_type` field carries the string `"TYPE_EXPR"` or `"TYPE_PARAM"`; a TYPE_PARAM with flow=UNIT names its registry entry in `value` (§5.5.9). Example:
 
@@ -5523,7 +5515,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1); for CONTROL, the selector (25b, its own categorical embedding table, §11.5) and the payload (30b, embedded per selector, by the value path when numeric).
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1); the backward distance of a PLACEHOLDER_RESOLVE (§8.4.1), its numeric payload, likewise by the value path; for CONTROL, the selector (25b, its own categorical embedding table, §11.5) and the payload (30b, embedded per selector, by the value path when numeric).
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -7480,6 +7472,32 @@ FEATURES:
 Wire: [LEMMA=0x6C000014][FEATURES=0x40000003]
 ```
 
+**Vector PH-1:** PLACEHOLDER_RESOLVE, token 7 of §8.4.2, resolving the PLACEHOLDER pronoun at token 2 (d = 5)
+
+```
+LEMMA:
+  bit  31    = 0             Entity discriminator
+  bits 30–25 = 110110        meta_type=CONTROL(54=0o66)
+  bits 24–0  = 0x041         selector=PLACEHOLDER_RESOLVE (65, §11.5)
+
+  (0  << 31) = 0x00000000
+  | (54 << 25)= 0x6C000000
+  | 65       = 0x00000041
+  ──────────────────────────
+  LEMMA      = 0x6C000041
+
+FEATURES:
+  bits 31–30 = 00            flow=UNIT
+  bits 29–0  = 5             backward distance d = 7 − 2 (§8.4.1)
+
+  (0 << 30)  = 0x00000000
+  | 5        = 0x00000005
+  ──────────────────────────
+  FEATURES   = 0x00000005
+
+Wire: [LEMMA=0x6C000041][FEATURES=0x00000005]
+```
+
 **Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
 
 ```
@@ -8295,6 +8313,14 @@ The following companion documents are scoped for future development. They do NOT
 ---
 
 ## Appendix J: Changelog History
+
+### Changelog (r43 → r44)
+
+Normative revision. Writes the author's Frontier Translator design into the specification: a multi-pivot training method with an aggregator inside the Inverted Ground Truth methodology (§15.4.0), one multilingual Frontier Translator, a fifteen-language typological core in two waves, and an attestation rule for features the source does not mark. It also reactivates PLACEHOLDER (cataphora), suspended in r43, with a BBP-64 layout.
+
+| ID | Change | Section | Description |
+|----|--------|---------|-------------|
+| N-1 | PLACEHOLDER_RESOLVE carries a relative backward distance | §8.4.1, §8.4.2, §8.4.3, §11.5, §13.2.1 B6, §14.1, §15.5.1, App D.3 PH-1 (new), README | NORMATIVE CHANGE (author decision, r43 suspension lifted): PLACEHOLDER still used the pre-BBP-64 design, a "local placeholder ID" in the pronoun's FEATURES, which collided with its case, number and determiner, and an 11-bit Deklinabidea reinterpreted as that ID in PLACEHOLDER_RESOLVE. IDs are removed. The PLACEHOLDER pronoun is a plain PRONOUN with determiner=PLACEHOLDER. PLACEHOLDER_RESOLVE (selector 0x041 in the LEMMA, §11.5) carries in FEATURES bits 29–0 the backward distance d ≥ 2, in logical tokens, to the pronoun it resolves, as REFERENCE and MATH_ERROR do since r43; it still binds the pronoun to the referent immediately before it. The parser keeps the positions of unresolved placeholders instead of an ID table, and a distance that does not land on an unresolved PLACEHOLDER of the same sentence is an error. B6 now requires exactly one PLACEHOLDER_RESOLVE per PLACEHOLDER. BBP-IR: `placeholder_id` is removed and the CONTROL object gains `placeholder_target` (absolute index; the Compiler writes the distance). The distance is embedded by the value path. The §8.4.2 example names its SENT_END selector (B1). The r43 suspension was lifted because the Chinese-pivot design is a training method (§15.4.0.7): in production the source's cataphora still reaches the Frontier Translator. Version bumped to r44. |
 
 ### Changelog (r42 → r43)
 
