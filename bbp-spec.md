@@ -654,7 +654,7 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (CONTROL defines one: its LEMMA concept_id is the function selector of §11.5). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (REFERENCE and CONTROL define one: a backward distance, §8.1, and a function selector, §11.5. The CONTROL selector indexes a table frozen in this specification but stays in Class B: selector 0 (period) is valid, and an unrecognized selector is skipped with a warning rather than rejected). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
 **Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid (except on a TYPE_PARAM type variable, whose LITERAL opening and END tokens carry concept_id 0, §5.5.9), and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks within the usable ranks of its field, §5.6.2). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
@@ -1150,7 +1150,7 @@ bits 1-0 : domain     (2b)
 | `10_00_10` | FORMAL, NEUTRAL, INSTITUTIONAL | Government document or official ceremony |
 | `01_11_01` | POLITE, ADDRESSEE, BUSINESS | Formal business politeness |
 
-**HONORIFIC_CONTEXT CONTROL token:** For streams requiring explicit speaker/addressee/referent role assignment (as in complex keigo inference), the CONTROL mechanism is used with payload `0x030` (HONORIFIC_CONTEXT, §11.5). This token is **optional** — it provides role-assignment metadata for Frontier Renderers generating natural language output, but is not required for the register field to be valid.
+**HONORIFIC_CONTEXT CONTROL token:** For streams requiring explicit speaker/addressee/referent role assignment (as in complex keigo inference), the CONTROL mechanism is used with selector `0x030` (HONORIFIC_CONTEXT, §11.5). This token is **optional** — it provides role-assignment metadata for Frontier Renderers generating natural language output, but is not required for the register field to be valid.
 
 ### 4.12 CLF Auxiliary Token Mechanism
 
@@ -2122,17 +2122,17 @@ Token 7:  [run, UAT, NOR, PRES, S:3]                depth 0
 In serializing languages (Yoruba, Mandarin, Thai), multiple predicates share arguments within a single clause. BBP wraps serial verb chains in a CONTROL block:
 
 ```
-[CONTROL, SERIAL_VERB_START, flow=START]
+[CONTROL, SERIAL_VERB, flow=START]
   [take, UAT, NOR-NORK, PAST, S:3, O:3]   → "took"
   [come, UAT, NOR, PAST, S:3]              → "came"
-[CONTROL, flow=END]
+[CONTROL, SERIAL_VERB, flow=END]
 ```
 
 The first UAT establishes the argument frame; subsequent UATs inherit the subject unless they specify their own.
 
 ### 7.4 Validation Rules
 
-1. Every START MUST have a matching END. The meta-type of START and END **MUST** be identical (axiom A6, §13.2.1). A mismatch is a structural error (SEVERITY: CRITICAL). **Exception:** CONTROL START/END blocks, where the END token's meta-type is always CONTROL (0o66) regardless of the specific CONTROL function in the START FEATURES.
+1. Every START MUST have a matching END. The meta-type of START and END **MUST** be identical (axiom B1, §13.2.1). A mismatch is a structural error (SEVERITY: CRITICAL). A CONTROL END token carries the paired *_END selector, or else its START's selector (§11.5).
 2. Depth counter MUST return to 0 at end of sentence.
 3. A UAT inside a **semantic** block (opened by START) describes a relationship involving the block's head entity.
 4. A UAT inside a **CONTROL** block follows the specific CONTROL sub-type semantics (e.g., serial verb chains share arguments; conditional blocks define if/then).
@@ -2193,6 +2193,8 @@ Cataphoric constructions ("When **him** I saw, **Juan** was crying") place a pro
 
 2. **Emit the referent:** Later in the stream, the actual referent appears as a normal UET.
 
+*(Pending: this subsection still uses the pre-BBP-64 "Deklinabidea" wording. Under §11.5 the selector 0x041 lives in the LEMMA and the payload in FEATURES bits 29–0. Its redesign is deferred to the Frontier Translator's Chinese-pivot strategy.)*
+
 3. **Emit PLACEHOLDER_RESOLVE:** Immediately after the referent, a CONTROL UET with FEATURES=PLACEHOLDER_RESOLVE (0x041) is emitted. Its Deklinabidea encodes the resolution target:
 
 ```
@@ -2252,7 +2254,7 @@ Structure:
 
 1. Opening REFERENCE token, flow=LITERAL, LEMMA concept_id = 0, FEATURES = byte length: 4 (32-bit index) or 8 (64-bit index). No other length is valid (Axiom B8).
 2. The raw index bytes, big-endian, padded with 0x00 to 8 bytes (§4.4, Axiom B10).
-3. Closing REFERENCE token, flow=END, whose FEATURES carry the coreferent's grammatical role (case, number, determiner).
+3. Closing REFERENCE token, flow=END, LEMMA concept_id = 0, whose FEATURES carry the coreferent's grammatical role (case, number, determiner).
 
 The index MUST be lower than the logical index of the opening token: forward references are never allowed (Axiom B9; cataphora uses PLACEHOLDER, §8.4). REFERENCE never uses flow=START (Axiom B11). The inline form (§8.1) is used whenever the distance fits in 25 bits; the extended form only when it does not. The opening token's concept_id 0 is not a distance: flow=LITERAL marks the extended form. Test vector: Appendix D.5 (ER-1).
 
@@ -2742,7 +2744,8 @@ Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
 ```
 
 **Properties:**
-- Unique bit pattern: selector 0x1FFFFFF belongs to SYNC alone (§11.5), and SYNC's FEATURES are fixed at all ones. No other conformant token has this LEMMA, so no conformant stream can produce this 64-bit value by accident.
+- Standalone token: despite flow=LITERAL, SYNC opens no raw block. No raw bytes and no END token follow it, and its payload is not a byte length (§11.5).
+- Unique bit pattern: selector 0x1FFFFFF belongs to SYNC alone (§11.5), and SYNC's FEATURES are fixed at all ones, so no other conformant token has this value. Raw LITERAL bytes are not tokens and may contain any value, so a parser scanning for SYNC treats a match as a candidate and confirms it by resuming parsing there.
 - Parsers encountering a parse error scan forward for the SYNC pattern `0x6DFFFFFF_FFFFFFFF` and resume parsing at the next token boundary.
 - Encoders SHOULD emit SYNC tokens at regular intervals (e.g., every 256 tokens) in long streams.
 
@@ -2756,9 +2759,9 @@ Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
   [CONTROL, PARA_START, flow=START]
     [CONTROL, SENT_START, flow=START]
       ... sentence tokens ...
-    [CONTROL, flow=END]
-  [CONTROL, flow=END]
-[CONTROL, flow=END]
+    [CONTROL, SENT_END, flow=END]
+  [CONTROL, PARA_END, flow=END]
+[CONTROL, DOC_END, flow=END]
 ```
 
 **Emission order (normative):** Within the DOC_START block, the order of initial CONTROL tokens MUST be: (1) PROFILE, (2) ONTOLOGY_VERSION, (3) NCBI_TAXONOMY_VERSION (if stream contains LIVING_ENTITY tokens), (4) STATE_CHECKPOINT (if Seekable). Other document-level metadata tokens (REGISTER, etc.) follow.
@@ -2874,7 +2877,8 @@ FEATURES (32b):
   bits 31-30  : flow             (§4.3)
   bits 29-0   : payload          (defined per selector; MUST be 0 when the
                                   selector defines none; the byte length on a
-                                  LITERAL opening token, §4.4)
+                                  LITERAL opening token, §4.4, except SYNC,
+                                  §11.2, which is standalone)
 ```
 
 CONTROL tokens carry no grammatical fields. The END token of a CONTROL block carries the paired *_END selector where the table defines one (sentence, paragraph, document, reasoning) and otherwise repeats the selector of its START. CONTROL stays Class B (§2.3): the table is part of this specification and is not renumbered. Selectors are organized in ranges; selectors above 0xFFF, other than SYNC, are reserved:
@@ -3254,7 +3258,7 @@ Token N+1: [CONTROL, KEYFRAME, flow=END]
 
 #### 11.8.3 Semantics
 
-After a KEYFRAME, REFERENCE tokens keep their normal form. A parser that has landed on the KEYFRAME knows its own logical index (from the checkpoint data, §11.7.2), so it turns a REFERENCE's distance, or an Extended Reference's absolute index, into the referent's absolute index and looks that index up in the entity table (`original logical_token_index`). Entities defined before the KEYFRAME therefore resolve without access to the earlier stream.
+After a KEYFRAME, REFERENCE tokens keep their normal form. A parser that has landed on the KEYFRAME knows its own logical index (from the checkpoint data, §11.7.2), so it turns a REFERENCE's distance, or an Extended Reference's absolute index, into the referent's absolute index and looks that index up in the entity table (`original logical_token_index`). Entities defined before the KEYFRAME therefore resolve without access to the earlier stream. To keep this true, a REFERENCE emitted after a KEYFRAME whose referent precedes that KEYFRAME MUST point to a token listed in its entity table (the entity's defining token). This is the constraint the removed `local_alias` imposed implicitly.
 
 A parser that lands on a KEYFRAME has complete context: nesting stack (from the embedded checkpoint data) and referenciable entities (from the entity table). Nothing before the KEYFRAME is needed.
 
@@ -3933,8 +3937,7 @@ A_CLF2: A CLF auxiliary token (identified by its structural position
 B1: Every START MUST have a matching END with the same meta-type.
     For CONTROL blocks, the END token MUST carry the paired *_END
     selector where §11.5 defines one, and otherwise the selector of
-    its START. A meta-type mismatch (outside the CONTROL
-    exception) is a structural error.
+    its START. A meta-type mismatch is a structural error.
     SEVERITY: CRITICAL (error)
 
 B2: Nesting depth MUST return to 0 at SENTENCE_END
@@ -5869,7 +5872,7 @@ All programming constructs are encoded as CONTROL UETs (meta-type 0o66) with sel
 
 Constructs that delimit a scope or body use flow=START/END. Constructs that are atomic use flow=UNIT.
 
-| Payload | Hex | Name | Flow | Description |
+| Selector | Hex | Name | Flow | Description |
 |---------|-----|------|------|-------------|
 | 96 | 0x060 | FUNC_DEF | START/END | Function or method definition |
 | 97 | 0x061 | FUNC_CALL | START/END | Function or method invocation |
@@ -6747,8 +6750,8 @@ CONFIDENCE always uses flow=UNIT and modifies the immediately preceding block. I
 
 A complete reasoning chain is enclosed in a top-level CONTROL block using a new structural marker:
 
-| Payload | Hex | Name |
-|---------|-----|------|
+| Selector | Hex | Name |
+|----------|-----|------|
 | 22 | 0x016 | REASONING_START |
 | 23 | 0x017 | REASONING_END |
 
@@ -7154,7 +7157,7 @@ Where:
 | **Axiomatic Validator** | Deterministic rule engine between Teacher LLM and Compiler that verifies IR consistency (Section 13.2.1) |
 | **AMR** | Abstract Meaning Representation; a text-based semantic formalism using PENMAN/S-expression notation. BBP shares its motivation but diverges in execution (Section 1.7) |
 | **Extended Reference** | A REFERENCE UET with `flow=LITERAL` that provides 32-bit or 64-bit absolute token indexing for long-range coreference beyond the 2²⁵−1-token reach of the inline distance (Section 8.5) |
-| **STATE_CHECKPOINT** | A CONTROL LITERAL block (FEATURES 0x050) that snapshots the current nesting stack state, enabling O(256) random access in Seekable streams (Section 11.7) |
+| **STATE_CHECKPOINT** | A CONTROL LITERAL block (selector 0x050) that snapshots the current nesting stack state, enabling O(256) random access in Seekable streams (Section 11.7) |
 | **KEYFRAME** | A heavy checkpoint (CONTROL selector 0x051) that includes both nesting state and an entity table, providing complete self-contained recovery for RAG and long streams (Section 11.8) |
 | **BBP-Full** | Informal term (deprecated as a protocol profile) for BBP streams produced by a Frontier Translator (Teacher LLM encoder) with full ergative-absolutive analysis, bound modifier tokens, and rich evidentiality. The distinction is a property of the encoder, not the wire protocol. See §2.8 and §13.1.1. |
 | **BBP-Lite** | Informal term (deprecated as a protocol profile) for BBP streams produced by a deterministic parser encoder (§13.1.1), typically with UNMARKED case, no evidentiality, and no DISAMBIGUATION. The resulting stream is valid BBP-64; receivers MUST NOT treat it as a distinct protocol variant. See §2.8 and §13.1.1. |
@@ -7541,10 +7544,10 @@ Token 1: Action Token "gel" (come), NOR, PAST, PERF, ACTIVE, IND, S=HURA(3)
 
 ### D.5 Long-Range REFERENCE Test Vector
 
-**Vector ER-1:** Extended Reference to token 0 from position 8,742
+**Vector ER-1:** Extended Reference to token 0 from position 33,554,500 (distance above 2²⁵−1)
 
 ```
-Token 8742: REFERENCE Entity Token (LITERAL — byte payload follows)
+Token 33554500: REFERENCE Entity Token (LITERAL — byte payload follows)
   meta_type=REFERENCE(49=0o61), flow=LITERAL(3), byte_length=4, grammar=UNMARKED
 
   LEMMA:
@@ -7564,7 +7567,7 @@ Token 8742: REFERENCE Entity Token (LITERAL — byte payload follows)
   [raw bytes: 00 00 00 00 00 00 00 00]   → absolute token index 0 (4 bytes) + 4 bytes 0x00 padding
   [total: 8 bytes, 8-byte aligned per §4.4]
 
-Token 8743: REFERENCE Entity Token (END — carries coreference grammar role)
+Token 33554501: REFERENCE Entity Token (END — carries coreference grammar role)
   meta_type=REFERENCE(49=0o61), flow=END(2), case=ERG(2), number=SINGULAR(1), det=DEF(1)
 
   LEMMA:
@@ -8299,8 +8302,8 @@ Normative revision. Gives REFERENCE and CONTROL a BBP-64 layout: the identity or
 
 | ID | Change | Section | Description |
 |----|--------|---------|-------------|
-| N-1 | REFERENCE carries a relative backward distance in its LEMMA | §2.6, §5.1, §5.4 rules 5 and 13, §8.1, §8.2, §8.3, §8.5, §11.8.2, §11.8.3, §13.2.1 B3, F1, G6, §14.1, §15.5.1, §16, §17.2, §17.7, App D.5 RE-1 (new), App A, App E.2, App F, App I.1, README | NORMATIVE CHANGE (author decision): the inline backpointer was "the FEATURES payload field", a pre-BBP-64 12-bit field; in BBP-64 it collided with the case, number and determiner that the same FEATURES carries, and its 0–4095 range, described as "the last 4,096 tokens", was an absolute index reaching only the first 4,096. The inline REFERENCE now holds a backward distance d (1 … 2²⁵−1) in LEMMA concept_id, free because REFERENCE inherits its referent's concept, and FEATURES keeps the coreferent's own grammar. A distance was chosen over an absolute index because local anaphora gives small, learnable values and survives windowing and concatenation. The Extended Reference stays absolute. The §8.1 example used the forbidden flow=START and now uses a subordination block. KEYFRAME (on-disk format change, author-approved): `local_alias` is removed, since a seeking parser resolves any REFERENCE through the entity table's original index; entries shrink from 9 to 7 bytes, and the "Deklinabidea snapshot" becomes a BBP-64 grammar snapshot (case, number, determiner). BBP-IR `reference_target` stays absolute and the Compiler writes the distance. The distance is embedded by the value path, never as a concept_id. Notation `[REFERENCE, FEATURES→x]` becomes `[REFERENCE → x]`. Version bumped to r43. |
-| N-2 | CONTROL selector in the LEMMA, payload in FEATURES bits 29–0 | §2.3, §2.8, §5.1, §10.3.2, §10.3.3 J3, §11.1, §11.2, §11.3, §11.4, §11.5, §11.5.1, §11.5.2, §11.7.2, §11.8.2, §13.2.1 B1, §15.5.1, §15.7.3, §16.2, §17.2, §17.3, App A, App D.3 CTL-1 (new) | NORMATIVE CHANGE (author decision): CONTROL used "its FEATURES payload field as a function selector", a pre-BBP-64 field with no position in the 32-bit FEATURES, and several tokens "reinterpreted" an 11-bit Deklinabidea that BBP-64 no longer has. The selector is now the LEMMA concept_id (CONTROL defines this layout as a Class B member). FEATURES holds flow in bits 31–30 and a per-selector payload in bits 29–0, which MUST be 0 when the selector defines none and holds the byte length on a LITERAL opening token. The §11.5 table is not renumbered. Absolute payload positions: DOC_START bits 10–0 (seekable 0, major 4–1, minor 10–5), ONTOLOGY_VERSION bits 11–0, PROFILE bits 29–0; HONORIFIC_CONTEXT and SPEECH_ACT keep 27–0. MATH_ERROR had no selector: it takes 0x055 from the reserved range, and its 16-bit backpointer becomes a 26-bit backward distance (bits 25–0) to the MATH_EXPRESSION START. SYNC is selector 0x1FFFFFF instead of 0xFFF (now reserved); its wire value 0x6DFFFFFF_FFFFFFFF is unchanged and its uniqueness now rests on the selector. B1 now requires a CONTROL END token to carry the paired *_END selector or its START selector. PLACEHOLDER_RESOLVE (§8.4) is deliberately left in its old form pending the Chinese-pivot design. |
+| N-1 | REFERENCE carries a relative backward distance in its LEMMA | §2.6, §5.1, §5.4 rules 5 and 13, §8.1, §8.2, §8.3, §8.5, §11.8.2, §11.8.3, §13.2.1 B3, F1, G6, §14.1, §15.5.1, §16, §17.2, §17.3.2, §17.4.1, §17.6.1, §17.7, App A, App D.5 RE-1 (new) and ER-1, App E.2, App F, App I.1, README | NORMATIVE CHANGE (author decision): the inline backpointer was "the FEATURES payload field", a pre-BBP-64 12-bit field; in BBP-64 it collided with the case, number and determiner that the same FEATURES carries, and its 0–4095 range, described as "the last 4,096 tokens", was an absolute index reaching only the first 4,096. The inline REFERENCE now holds a backward distance d (1 … 2²⁵−1) in LEMMA concept_id, free because REFERENCE inherits its referent's concept, and FEATURES keeps the coreferent's own grammar. A distance was chosen over an absolute index because local anaphora gives small, learnable values and survives windowing and concatenation. The Extended Reference stays absolute. The §8.1 example used the forbidden flow=START and now uses a subordination block. KEYFRAME (on-disk format change, author-approved): `local_alias` is removed, since a seeking parser resolves any REFERENCE through the entity table's original index; entries shrink from 9 to 7 bytes, and the "Deklinabidea snapshot" becomes a BBP-64 grammar snapshot (case, number, determiner). BBP-IR `reference_target` stays absolute and the Compiler writes the distance. The distance is embedded by the value path, never as a concept_id. Notation `[REFERENCE, FEATURES→x]` becomes `[REFERENCE → x]`. The extended form is used only when the distance exceeds 2²⁵−1, so vector ER-1 moves from position 8,742 to 33,554,500, and §8.5 now states that its END token has concept_id 0. A REFERENCE after a KEYFRAME whose referent precedes it MUST target a token in the entity table, the constraint `local_alias` imposed implicitly. Version bumped to r43. |
+| N-2 | CONTROL selector in the LEMMA, payload in FEATURES bits 29–0 | §2.3, §2.8, §4.11, §5.1, §7.3, §7.4, §8.4.1 (note only), §10.3.2, §10.3.3 J3, §11.1, §11.2, §11.3, §11.4, §11.5, §11.5.1, §11.5.2, §11.7.2, §11.8.2, §13.2.1 B1, §15.5.1, §15.7.3, §16.2, §17.2, §17.3.1, App A, App D.3 UET-2, App D.3 CTL-1 (new) | NORMATIVE CHANGE (author decision): CONTROL used "its FEATURES payload field as a function selector", a pre-BBP-64 field with no position in the 32-bit FEATURES, and several tokens "reinterpreted" an 11-bit Deklinabidea that BBP-64 no longer has. The selector is now the LEMMA concept_id (CONTROL defines this layout as a Class B member). FEATURES holds flow in bits 31–30 and a per-selector payload in bits 29–0, which MUST be 0 when the selector defines none and holds the byte length on a LITERAL opening token. The §11.5 table is not renumbered. Absolute payload positions: DOC_START bits 10–0 (seekable 0, major 4–1, minor 10–5), ONTOLOGY_VERSION bits 11–0, PROFILE bits 29–0; HONORIFIC_CONTEXT and SPEECH_ACT keep 27–0. MATH_ERROR had no selector: it takes 0x055 from the reserved range, and its 16-bit backpointer becomes a 26-bit backward distance (bits 25–0) to the MATH_EXPRESSION START. SYNC is selector 0x1FFFFFF instead of 0xFFF (now reserved); its wire value 0x6DFFFFFF_FFFFFFFF is unchanged and its uniqueness now rests on the selector. B1 and §7.4 now require a CONTROL END token to carry the paired *_END selector or its START selector, and the §7.3 and §11.3 examples name them; §7.4 also cited the wrong axiom (A6 for B1). SYNC is declared standalone: despite flow=LITERAL it opens no raw block. Its uniqueness claim now acknowledges that raw LITERAL bytes may contain the pattern. The Class B note explains why CONTROL, whose selector indexes a frozen table, stays in Class B. PLACEHOLDER_RESOLVE (§8.4) is deliberately left in its old form pending the Chinese-pivot design. |
 
 ### Changelog (r41 → r42)
 
