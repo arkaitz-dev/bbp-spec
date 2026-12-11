@@ -2,7 +2,7 @@
 
 ## Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
 
-**Version:** 1.0-draft-r43  
+**Version:** 1.0-draft-r44  
 **Date:** 2026-12-11  
 **Author:** Arkaitz Múgica <me@arkaitz.dev>  
 **Status:** Working Draft
@@ -13,7 +13,7 @@
 
 Natural language was not designed for machines. It evolved for human brains: ambiguous by default, positional rather than role-marked, tolerant of context-dependence that speakers resolve unconsciously in milliseconds. When AI agents communicate in natural language, they inherit all of that overhead — parsing uncertainty, pronoun ambiguity, scope confusion — on every message, at every hop. The field has known this for decades. For seventy years it has tried to solve it: interlingua-based machine translation collapsed because no rule-based system could resolve open-domain ambiguity; KQML and FIPA-ACL, the formal agent communication languages of the 1990s, were abandoned because their semantic grounding was unverifiable and their content layer left unstandardized; today's inter-agent protocols — MCP, A2A, ACP — acknowledge the problem and consciously defer it, using natural language payloads because LLMs can parse them, not because natural language is a good wire protocol.
 
-BBP is a different bet. It takes the core insight that every failed predecessor was right about — that structured, role-marked semantic representation is a better substrate for machine cognition than surface-form text — and builds it on the one foundation prior systems lacked: a large language model capable of performing the disambiguation work at the boundary, so that everything downstream can be clean, typed, and deterministic. A binary, role-marked token stream where *who does what to whom, when, how, why, and under what epistemic conditions* is recoverable in O(1) from the bit layout. Think of a skilled professional translator working between two unrelated languages: the better the translator, the more faithfully the depth and precision of the original thought arrives on the other side — stripped of the source language's grammatical accidents, intact in its semantic content. BBP is the language of thought that sits at the centre: the Core Engine reasons in it natively; the Frontier Translators convert any human language into it and back out with maximum fidelity; agents that share it communicate without any translator at all. The translator analogy also identifies the system's critical bottleneck: a mediocre translator produces mediocre results regardless of the brilliance of the original thought. The Frontier Translator's training quality is the seam where the system is most exposed — which is why the corpus generation methodology (§15.4) is the most critical engineering artefact in the project. Not inferred from word order, not resolved by context, not approximated by a model that might be wrong. The architecture has predecessors. The specific combination does not. Whether it works is an empirical question. This document specifies the system precisely enough to find out.
+BBP is a different bet. It takes the core insight that every failed predecessor was right about — that structured, role-marked semantic representation is a better substrate for machine cognition than surface-form text — and builds it on the one foundation prior systems lacked: a large language model capable of performing the disambiguation work at the boundary, so that everything downstream can be clean, typed, and deterministic. A binary, role-marked token stream where *who does what to whom, when, how, why, and under what epistemic conditions* is recoverable in O(1) from the bit layout. Think of a skilled professional translator working between two unrelated languages: the better the translator, the more faithfully the depth and precision of the original thought arrives on the other side — stripped of the source language's grammatical accidents, intact in its semantic content. BBP is the language of thought that sits at the centre: the Core Engine reasons in it natively; the Frontier Translator converts any human language into it and back out with maximum fidelity; agents that share it communicate without any translator at all. The translator analogy also identifies the system's critical bottleneck: a mediocre translator produces mediocre results regardless of the brilliance of the original thought. The Frontier Translator's training quality is the seam where the system is most exposed — which is why the corpus generation methodology (§15.4) is the most critical engineering artefact in the project. Not inferred from word order, not resolved by context, not approximated by a model that might be wrong. The architecture has predecessors. The specific combination does not. Whether it works is an empirical question. This document specifies the system precisely enough to find out.
 
 ---
 
@@ -91,7 +91,7 @@ BBP is, in the end, the fusion of two things: a very rich grammar and the Chines
 
 **Why the two fit.** A Chinese character is an isolating, uninflected lemma: a dense concept that leaves its grammar to context. BBP's grammar is exactly that context, made explicit. Chinese is the language that marks least grammar on the word, and BBP's FEATURES mark the most. The resulting unit, an isolating concept in the LEMMA inside a fusional frame with explicit roles in FEATURES, exists in no natural language.
 
-The choice is a judgment about fitness, not a necessity, made on the same criterion that kept ergativity and dropped agglutination: take from each language what serves a machine consumer best. BBP takes the Chinese lexicon, not Chinese grammar. Every grammatical category comes from the FEATURES layout, and the Frontier Translator decides by meaning whether two characters form one word (§5.6.3).
+The choice is a judgment about fitness, not a necessity, made on the same criterion that kept ergativity and dropped agglutination: take from each language what serves a machine consumer best. BBP takes the Chinese lexicon, not Chinese grammar. Every grammatical category comes from the FEATURES layout, and the Frontier Translator decides by meaning whether two characters form one word (§5.6.3). Chinese also serves as the lexical pivot when the Frontier Translator is trained: training labels are built from a Chinese translation of each sentence, decorated with the features the source and other pivot languages mark (§15.4.0.7). In production the Frontier Translator reads the original directly.
 
 The name stays *Basque*, because it records where the design began and because ergative role-marking is still its core, as the note above explains.
 
@@ -107,8 +107,8 @@ BBP is designed to operate within a multi-layer cognitive architecture where nat
                              │
                     ┌────────▼────────┐
                     │   LAYER 1       │
-                    │   Frontier      │   Translator LLMs (per-language
-                    │   Translators   │   or per-family specialists)
+                    │   Frontier      │   One multilingual Translator
+                    │   Translator    │   LLM (§15.4.0.5)
                     │   NL → BBP-IR   │   Convert NL to BBP-IR (JSON)
                     │   BBP-IR → NL   │   Convert BBP-IR back to NL
                     └────────┬────────┘
@@ -130,7 +130,7 @@ BBP is designed to operate within a multi-layer cognitive architecture where nat
  └─────────────────┘ └──────────────┘ └────────────────┘
 ```
 
-**Layer 1 — Frontier Translators.** Specialized LLMs (which may themselves be conventional text-based models) that perform the linguistically hard work of converting natural language into BBP Intermediate Representation (BBP-IR, Section 14). These translators handle ambiguity resolution, ergative-absolutive mapping, aspect analysis, evidentiality detection, and all cross-linguistic normalization. They are replaceable, improvable independently, and may be specialized by source language or language family. Frontier Translators are the *only* components that ever touch natural language text. They are trained using the **Inverted Ground Truth** methodology (§15.4.0): BBP-IR structures generated by the combinatorial pipeline serve as the ground truth anchor, and world-class Teacher LLMs generate the natural-language training examples from those structures — never the reverse. This ensures that the structural labels in the training corpus are correct by construction, not by LLM inference.
+**Layer 1 — Frontier Translators.** Specialized LLMs (which may themselves be conventional text-based models) that perform the linguistically hard work of converting natural language into BBP Intermediate Representation (BBP-IR, Section 14). These translators handle ambiguity resolution, ergative-absolutive mapping, aspect analysis, evidentiality detection, and all cross-linguistic normalization. A single multilingual Frontier Translator serves every input language (§15.4.0.5); it is not specialized by source language or language family, and it is replaceable and improvable independently of the other layers. It is the *only* component that ever touches natural language text. It is trained using the **Inverted Ground Truth** methodology (§15.4.0): BBP-IR structures generated by the combinatorial pipeline serve as the ground truth anchor, and world-class Teacher LLMs generate the natural-language training examples from those structures — never the reverse. This ensures that the structural labels in the training corpus are correct by construction, not by LLM inference.
 
 **Layer 2 — Core Cognitive Engine.** A purpose-built LLM (or ensemble of LLMs) that operates exclusively on BBP binary token streams. Its tokenizer consumes 64-bit BBP tokens; its vocabulary is the structured space of valid UAT/UET combinations; its "language" is typed semantic structure. The Core Engine performs reasoning, inference, planning, and generation entirely within BBP.
 
@@ -341,7 +341,7 @@ For full sentences, empirical estimates based on English and Spanish corpus anal
 
 For O(N²) dense self-attention over N tokens, a 55% reduction in N yields approximately **~80% reduction in attention cost** for the affected text (0.45² ≈ 0.20). This is the relevant baseline for Core Engine pre-training, where full dense attention is standard. Modern inference-time optimizations (Flash Attention, sliding-window attention, sparse attention) reduce absolute compute differently, but do not eliminate the sequence-length advantage: shorter sequences require proportionally less KV-cache memory, lower prefill latency, and a larger effective context window at fixed memory budget — advantages that hold across all attention variants.
 
-**These figures are estimates pending Phase 1 corpus benchmarking** (§15.9). The Readiness Scorecard includes a mandatory measurement of BPE-to-BBP token ratio across the seven core languages.
+**These figures are estimates pending Phase 1 corpus benchmarking** (§15.9). The Readiness Scorecard (§15.9) includes mandatory measurements of the BPE-to-BBP token ratio.
 
 4. **Compositional generalization.** The typed field structure enables productive compositionality (§1.3): novel but well-typed field combinations should be processable without explicit training, as the model learns field semantics independently.
 
@@ -677,7 +677,7 @@ These distinctions MUST be respected by all implementations. A parser encounteri
 
 **Parser behaviour.** The parser reads meta-type before interpreting the remainder of the LEMMA. On encountering a gender-extended meta-type, the parser applies a conditional mask: bits 24–23 are extracted as `natural_gender` and bits 22–0 are extracted as `concept_id`. For all other meta-types, the standard 25-bit concept_id extraction applies. This conditional mask requires no structural change to the parser state machine.
 
-**Frontier Translator behaviour.** The Frontier Translator MUST set `natural_gender` when the source language lexicalizes the distinction (e.g. Spanish "ternera" → FEMININE, "ternero" → MASCULINE). When the source language does not lexicalize the distinction (e.g. English "veal", "calf"), the Translator MUST emit GENDER_UNSPECIFIED. The Translator MUST NOT infer natural gender from grammatical gender of the source-language word.
+**Frontier Translator behaviour.** The Frontier Translator MUST set `natural_gender` when the source language lexicalizes the distinction (e.g. Spanish "ternera" → FEMININE, "ternero" → MASCULINE). When the source does not lexicalize it (e.g. English "veal", "calf"), the Translator MAY set it only where a pivot language would lexicalize the sex of the referent: this is the attestation rule of §15.4.0.7, which governs the training labels from which the Translator learns it, since no pivot runs in production. Otherwise it MUST emit GENDER_UNSPECIFIED. A value marked in the source is never overridden. The Translator MUST NOT infer natural gender from the grammatical gender of any word, in the source or in a pivot.
 
 **Renderer behaviour.** When generating target-language output, the Renderer uses `natural_gender` to select the appropriate lexical form where the target language lexicalizes the distinction, and to determine morphological agreement patterns where required (e.g. adjectival agreement in Romance languages, pronoun selection in English).
 
@@ -736,7 +736,7 @@ Tokens are aligned to **8 bytes**. LITERAL byte blocks MUST be padded with `0x00
 
 ### 2.6 Token Indexing
 
-REFERENCE and other index-based operators count **logical tokens** (each 64-bit token counts as 1). Raw LITERAL bytes do not increment the token index. Inline pointers (REFERENCE, §8.1; MATH_ERROR, §10.3.2) are relative backward distances in logical tokens; the Extended Reference (§8.5) carries an absolute logical index.
+REFERENCE and other index-based operators count **logical tokens** (each 64-bit token counts as 1). Raw LITERAL bytes do not increment the token index. Inline pointers (REFERENCE, §8.1; PLACEHOLDER_RESOLVE, §8.4.1; MATH_ERROR, §10.3.2) are relative backward distances in logical tokens; the Extended Reference (§8.5) carries an absolute logical index.
 
 ### 2.7 Rationale: Why BBP-64 (32+32)
 
@@ -857,7 +857,7 @@ Each field is 3 bits. A common convention is:
 
 ### 3.8 Evidentiality (bits 2–5)
 
-4 bits, 16 values. The following normative cross-linguistic inventory is defined in r21, based on Aikhenvald (2004) and subsequent typological documentation. `EV_UNSPECIFIED` (0x0) is the default; Frontier Translators SHOULD omit evidentiality encoding rather than emit 0x0 when the source language has no evidential system. A non-zero value is also carried by an EVIDENTIAL bound modifier preceding the UAT, and the two MUST agree (§6.7.2, V-EV-MATCH).
+4 bits, 16 values. The following normative cross-linguistic inventory is defined in r21, based on Aikhenvald (2004) and subsequent typological documentation. `EV_UNSPECIFIED` (0x0) is the default; Frontier Translators SHOULD omit evidentiality encoding rather than emit 0x0 when the source language has no evidential system and no pivot language would mark one (§15.4.0.7). A non-zero value is also carried by an EVIDENTIAL bound modifier preceding the UAT, and the two MUST agree (§6.7.2, V-EV-MATCH).
 
 ```
 Code  Name                    Description
@@ -2189,26 +2189,19 @@ Cataphoric constructions ("When **him** I saw, **Juan** was crying") place a pro
 
 #### 8.4.1 Mechanism
 
-1. **Emit PLACEHOLDER pronoun:** The Teacher LLM emits a PRONOUN UET (0o01) with determiner=PLACEHOLDER (0xA). The FEATURES encodes a **local placeholder ID** (0-4095), unique within the current sentence.
+1. **Emit PLACEHOLDER pronoun:** The encoder emits a PRONOUN UET (0o01) with determiner=PLACEHOLDER (0xA). Its LEMMA and FEATURES are those of a plain pronoun: the FEATURES carry its own case, number and the PLACEHOLDER determiner. It carries no identifier.
 
 2. **Emit the referent:** Later in the stream, the actual referent appears as a normal UET.
 
-*(Pending: this subsection still uses the pre-BBP-64 "Deklinabidea" wording. Under §11.5 the selector 0x041 lives in the LEMMA and the payload in FEATURES bits 29–0. Its redesign is deferred to the Frontier Translator's Chinese-pivot strategy.)*
-
-3. **Emit PLACEHOLDER_RESOLVE:** Immediately after the referent, a CONTROL UET with FEATURES=PLACEHOLDER_RESOLVE (0x041) is emitted. Its Deklinabidea encodes the resolution target:
+3. **Emit PLACEHOLDER_RESOLVE:** Immediately after the referent, a CONTROL UET with selector PLACEHOLDER_RESOLVE (0x041, §11.5) and flow=UNIT is emitted. Its payload is the backward distance to the PLACEHOLDER pronoun it resolves:
 
 ```
-┌────────────────────────────────────────────────────────┐
-│  PLACEHOLDER_RESOLVE Deklinabidea (11 bits)             │
-├──────────────────────┬─────────────────────────────────┤
-│  Bits 6-10 (case)    │  Placeholder ID high bits (5b)  │
-│  Bits 4-5 (number)   │  Placeholder ID mid bits (2b)   │
-│  Bits 0-3 (det)      │  Placeholder ID low bits (4b)   │
-│                       │  Combined: 11 bits → 0-2047     │
-└──────────────────────┴─────────────────────────────────┘
+LEMMA:    bit 31 = 0 | bits 30–25 = CONTROL (0o66) | bits 24–0 = selector 0x041
+FEATURES: bits 31–30 = flow (UNIT) | bits 29–0 = d
+          d = (logical index of the PLACEHOLDER_RESOLVE) − (logical index of the PLACEHOLDER pronoun)
 ```
 
-The 11 Deklinabidea bits are **reinterpreted** as the placeholder ID (0-2047) being resolved. The parser locates the PLACEHOLDER UET with that ID and binds it to the referent that immediately precedes the PLACEHOLDER_RESOLVE token.
+The distance counts logical tokens, as for REFERENCE (§8.1): raw LITERAL bytes are not counted. Because the pronoun precedes the referent, which precedes the PLACEHOLDER_RESOLVE, d ≥ 2. The parser locates the PLACEHOLDER pronoun d tokens back and binds it to the referent: the unit token, or the block from its opening token to its END, that ends immediately before the PLACEHOLDER_RESOLVE. When several cataphors share one referent, their PLACEHOLDER_RESOLVE tokens follow it in a consecutive run, and the referent is the one that ends immediately before the run. As for REFERENCE (§8.1), a block referent is identified by its opening token.
 
 #### 8.4.2 Example
 
@@ -2217,29 +2210,29 @@ The 11 Deklinabidea bits are **reinterpreted** as the placeholder ID (0-2047) be
 ```
 Token 0: [CONTROL, SENT_START, flow=START]
 Token 1: [TEMPORAL, "cuando", flow=START]
-Token 2: [él, PRONOUN, ABS, SINGULAR, PLACEHOLDER]         → placeholder ID=0 (FEATURES=0)
+Token 2: [él, PRONOUN, ABS, SINGULAR, PLACEHOLDER]         → cataphoric pronoun, no identifier
 Token 3: [ver, UAT, NOR-NORK, PAST, PERF, S:1s, O:3s]
 Token 4: [TEMPORAL, flow=END]
 Token 5: [Juan, NAME_PERSON, flow=LITERAL, FEATURES=4]
          [raw: 4A 75 61 6E 00 00 00 00]               → "Juan" (4 bytes content + 4 bytes 0x00 padding = 8 bytes)
 Token 6: [NAME_PERSON, flow=END, ABS, SINGULAR, DEF]
-Token 7: [CONTROL, PLACEHOLDER_RESOLVE, flow=UNIT]     → deklinabidea bits = 0 → resolves placeholder #0
-                                                          binds to token 5 (preceding referent)
+Token 7: [CONTROL, PLACEHOLDER_RESOLVE, d=5, flow=UNIT] → resolves the PLACEHOLDER at token 7 − 5 = 2
+                                                          and binds it to the preceding referent (tokens 5–6); test vector PH-1 (App D.3)
 Token 8: [llorar, UAT, NOR, PAST, IMPERF, S:3s]
-Token 9: [CONTROL, flow=END]                            → sentence end
+Token 9: [CONTROL, SENT_END, flow=END]                  → sentence end
 ```
 
 #### 8.4.3 Constraints
 
 1. **Sentence scope:** All PLACEHOLDERs MUST be resolved before the enclosing SENTENCE_END. A parser encountering SENTENCE_END with unresolved PLACEHOLDERs MUST emit an error.
-2. **Single-pass compatible:** The parser maintains a small table of unresolved placeholders (keyed by ID). On PLACEHOLDER_RESOLVE, binding is O(1). No look-ahead is required.
-3. **Maximum IDs:** 2,048 placeholders per sentence (11-bit ID space). In practice, cataphora rarely exceeds 1-2 per sentence.
-4. **Backward compatible:** Parsers that do not implement PLACEHOLDER support will see PRONOUN tokens with an unrecognized determiner (0xA). Graceful degradation: the pronoun is treated as a bare pronoun with no coreference link (semantically lossy but structurally valid).
-5. **No nesting:** A PLACEHOLDER cannot itself be the target of another PLACEHOLDER. Chains are resolved sequentially.
+2. **Single-pass compatible:** The parser keeps the logical indices of the unresolved PLACEHOLDER pronouns of the current sentence. On PLACEHOLDER_RESOLVE, the distance selects one of them and binding is O(1). No look-ahead is required.
+3. **Valid target:** The token d positions back MUST be a PLACEHOLDER pronoun of the same sentence that is not yet resolved; otherwise the parser MUST emit an error. d ranges over 2 … 2³⁰−1, far beyond any sentence. In practice, cataphora rarely exceeds 1-2 per sentence.
+4. **Backward compatible:** Parsers that do not implement PLACEHOLDER support will see PRONOUN tokens with an unrecognized determiner (0xA). They also meet a PLACEHOLDER_RESOLVE whose selector they do not recognize, which they skip with a warning (§11.5). Graceful degradation: the pronoun is treated as a bare pronoun with no coreference link (semantically lossy but structurally valid).
+5. **No nesting:** The referent bound by a PLACEHOLDER_RESOLVE MUST NOT be a PLACEHOLDER pronoun. Chains are resolved sequentially.
 
 #### 8.4.4 When to Use PLACEHOLDER vs Reordering
 
-The Teacher LLM has two strategies for cataphoric source text:
+The encoder (the Teacher LLM in training, the Frontier Translator in production) has two strategies for cataphoric source text:
 
 - **Reorder** (preferred): If the reordering preserves logical meaning, simply emit the referent before the pronoun and use a normal REFERENCE backpointer. Most cataphora can be safely reordered.
 - **PLACEHOLDER** (when reordering would lose pragmatic information): If the cataphoric order encodes discourse focus, topic-comment structure, or is dictated by a subordinating conjunction, use PLACEHOLDER to preserve the original information structure.
@@ -2890,7 +2883,7 @@ CONTROL tokens carry no grammatical fields. The END token of a CONTROL block car
 | 0x020–0x02F | **Register** | 32=neutral, 33=intimate, 34=casual, 35=formal, 36=honorific, 37=humble |
 | 0x030 | **HONORIFIC_CONTEXT** | 48=HONORIFIC_CONTEXT — optional role-assignment metadata for Frontier Renderers in keigo contexts; see §4.11 and §11.5.1 |
 | 0x031–0x03F | **Compositionality** | 49=serial_verb, 50=coordination, 51=subordination, 52=apposition |
-| 0x040–0x04F | **Extensions** | 64=RESERVED (Legacy VOCAB_PAGE), 65=placeholder_resolve (Section 8.4) |
+| 0x040–0x04F | **Extensions** | 64=RESERVED (Legacy VOCAB_PAGE), 65=placeholder_resolve (Section 8.4; payload: backward distance to the PLACEHOLDER pronoun) |
 | 0x050 | **STATE_CHECKPOINT** | Periodic nesting state snapshot (Section 11.7) |
 | 0x051 | **KEYFRAME** | Heavy checkpoint with entity table (Section 11.8) |
 | 0x052 | **PROFILE** | Encoder provenance tag (informative). Payload 0x000 = Frontier Translator (Teacher LLM); 0x001 = deterministic parser (§13.1.1). MUST NOT be used to declare a protocol subset. Receivers MUST accept all valid BBP-64 tokens regardless of PROFILE value. See §2.8. |
@@ -3518,7 +3511,7 @@ The BBP Linguistic Conventions document maintains an advisory phrasal verb inven
 
 #### 12.0.2.3 The Synthetic Model Applied to Analytic Languages
 
-The following worked examples demonstrate preposition elimination across the seven core typological languages.
+The following worked examples demonstrate preposition elimination in several languages. §15.4.1 requires one for each wave-1 core language (§15.2); wave-2 languages get theirs when they enter the corpus.
 
 **Example 1 — English (fully analytic)**
 
@@ -3599,7 +3592,7 @@ Rendered as:
   Latin:    "in mensa" (prepositional + ablative)
 ```
 
-The Renderer consults the vocabulary database for the target-language surface form corresponding to each (case, target_language) pair. The BBP Linguistic Conventions document provides the normative mapping table for all 29 cases × all 7+ core languages.
+The Renderer consults the vocabulary database for the target-language surface form corresponding to each (case, target_language) pair. The BBP Linguistic Conventions document provides the normative mapping table for all 29 cases × every core language (§15.2).
 
 **Implementation note for the vocabulary database:** Each entry in the dictionary that corresponds to a relational preposition or postposition MUST carry a `relation_type` metadata field and, where applicable, a `default_case` field indicating the BBP case that typically absorbs this marker. This enables the Validator to apply C6 deterministically without LLM involvement.
 
@@ -3648,7 +3641,7 @@ All intransitive subjects receive ABS with system NOR. No unaccusative/unergativ
 
 ### 12.2 Tenseless Languages (Mandarin, Burmese)
 
-Set Tense = Present (00) and encode aspect faithfully. Use TEMPORAL ASPECT_FINE (Section 6.7.3) for fine aspectual distinctions:
+Set Tense = Present (00), temporally unmarked, and encode aspect faithfully. In training labels the aggregator may add a tense that a pivot translation attests (§15.4.0.7); the Teacher itself never infers it. Use TEMPORAL ASPECT_FINE (Section 6.7.3) for fine aspectual distinctions:
 
 | Mandarin | Aspect | Fine Aspect | Tense | Mood |
 |----------|--------|-------------|-------|------|
@@ -3791,7 +3784,7 @@ When operating in Analysis mode, the Teacher LLM prompt MUST include:
 
 - Explicit nominative-accusative → ergative-absolutive conversion rules (§12.0 Case Assignment Decision Tree).
 - Examples for tenseless languages (Mandarin), topic-comment (Japanese), and polysynthetic decomposition.
-- Instructions to not infer tense when the source language does not encode it.
+- Instructions to not infer tense when the source language does not encode it: tense stays PRES, temporally unmarked (§3.6). A pivot-attested tense is added by the aggregator (§15.4.0.7), not by the Teacher.
 - Instructions to use TOPICAL case for は/은/는 particles.
 - Instructions to emit EVIDENTIAL bound modifier tokens for evidential languages.
 - Instructions to use TEMPORAL ASPECT_FINE for fine aspectual distinctions.
@@ -3953,8 +3946,11 @@ B4: LITERAL.FEATURES MUST be > 0
 B5: Empty blocks (START immediately followed by END) are invalid
     SEVERITY: MINOR (warning, auto-remove)
 
-B6: Every PLACEHOLDER (det=0xA) MUST have a corresponding
-    PLACEHOLDER_RESOLVE before SENTENCE_END
+B6: Every PLACEHOLDER (det=0xA) MUST be the target of exactly one
+    PLACEHOLDER_RESOLVE (by its backward distance, §8.4.1) before SENTENCE_END.
+    Every PLACEHOLDER_RESOLVE MUST have d ≥ 2, MUST land on a PLACEHOLDER
+    pronoun of the same sentence not resolved earlier, and MUST follow its
+    referent (§8.4.1)
     SEVERITY: CRITICAL (error)
 
 B7: native verb feature field UETs (EVIDENTIAL, TEMPORAL with func=ASPECT_FINE)
@@ -4650,7 +4646,6 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
     "determiner": "NONE | DEF | INDEF | PROX | MED | DIST | INTER | UNIV | EXIST | NEG | PLACEHOLDER"
   },
   "reference_target": null,
-  "placeholder_id": null,
   "raw_content": null
 }
 ```
@@ -4662,7 +4657,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 - `executable`: Only for a MATH_EXPRESSION token with flow=START; `true` compiles to FEATURES bit 0 = 1 (§10.3.1). Omitted means `false`.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
 - `reference_target`: Only for meta_type=REFERENCE. 0-based absolute logical token index of the referent. The Compiler writes the backward distance (current index − target) to LEMMA concept_id, or an Extended Reference when the distance exceeds 2²⁵−1 (§8.1, §8.5).
-- `placeholder_id`: Only for determiner=PLACEHOLDER. Local placeholder ID (0-2047).
+- A PLACEHOLDER pronoun (determiner=PLACEHOLDER) needs no extra field. Its PLACEHOLDER_RESOLVE is a CONTROL token, written like the other CONTROL tokens of Appendix E: `{ "type": "ENTITY", "meta_type": "CONTROL", "value": "PLACEHOLDER_RESOLVE", "flow": "UNIT", "placeholder_target": n }`, where `placeholder_target` is the 0-based absolute logical token index of the pronoun. The Compiler writes the backward distance (current index − target) to FEATURES bits 29–0 (§8.4.1).
 
 **TYPE_EXPR and TYPE_PARAM encoding in BBP-IR.** These meta-types use the standard Entity Object schema with no new fields. The `meta_type` field carries the string `"TYPE_EXPR"` or `"TYPE_PARAM"`; a TYPE_PARAM with flow=UNIT names its registry entry in `value` (§5.5.9). Example:
 
@@ -4871,7 +4866,7 @@ Bits: 0_001_1_000_00_000_00_01_011_011_000_0000_00
 
 ## 15. Implementation Roadmap
 
-The implementation follows a **compiler bootstrapping** strategy: a world-class LLM serves as the Universal Teacher to generate a high-quality multilingual BBP corpus, which then trains the BBP-native Core Engine. Once the Core Engine exists, lightweight Frontier Translators are distilled from the corpus for production use. The Universal Teacher is a bootstrapping tool, not a permanent architecture component.
+The implementation follows a **compiler bootstrapping** strategy: a world-class LLM serves as the Universal Teacher to generate a high-quality multilingual BBP corpus, which then trains the BBP-native Core Engine. Once the Core Engine exists, a lightweight multilingual Frontier Translator is distilled from the corpus for production use. The Universal Teacher is a bootstrapping tool, not a permanent architecture component.
 
 ### 15.1 Guiding Principles
 
@@ -4883,59 +4878,70 @@ The implementation follows a **compiler bootstrapping** strategy: a world-class 
 
 **Validation is non-negotiable.** Every generated BBP-IR instance passes through the Axiomatic Validator (Section 13.2.1) before entering the corpus. Instances that fail CRITICAL axioms are discarded. Instances that trigger MAJOR warnings are flagged for review. Round-trip validation (NL → BBP-IR → binary → BBP-IR → NL) provides an additional semantic fidelity check.
 
-### 15.2 Typological Core — The Seven Languages
+### 15.2 Typological Core — Fifteen Languages in Two Waves
 
-The initial corpus spans seven languages selected to maximize coverage of BBP's feature space. Each language is chosen because it exercises specific BBP features as obligatory, natural grammar — not as theoretical possibilities.
+The corpus spans fifteen languages selected to maximize coverage of BBP's feature space. Each language is chosen because it exercises specific BBP features as obligatory, natural grammar — not as theoretical possibilities. They form the union of the original seven-language core and the pivot languages of §15.4.0.7, and they enter in two waves:
+
+- **Wave 1 (seven languages):** Spanish, Basque, Turkish, Mandarin Chinese, Japanese, Arabic and English. English is not a pivot language, but it stays as the bootstrapping language of Phase A and the largest source of real text. Every gating artefact covers wave 1: CTS Sprint 1 (§15.3.0), the per-language guides of the Teacher prompt (§15.4.1), the worked examples that §15.4.1 requires for each wave-1 language (§12.0.2.3) and the round-trip evaluation of Appendix H.4.
+- **Wave 2 (eight languages):** Korean, Bulgarian, Russian, Slovene, Indonesian, Tamil, Hindi and Hungarian, the pivot languages not already in wave 1. They enter at the Phase 2 scaling step (§15.4) and get their guides and fixtures then; they are not part of the v1.0-final gate. The pivot pipeline already translates every sentence into them, so each pivot translation is the natural-language side of a training pair for its language.
 
 | Language | Primary BBP features exercised | Corpus source candidates |
 |----------|-------------------------------|--------------------------|
 | **Spanish** | NOR/NOR-NORK/NOR-NORI-NORK (ditransitives with *le/lo/se*), subjunctive mood, perfective/imperfective aspect, middle/reflexive voice (*se rompió*), negation scope (*no todos* vs *todos no*), light verbs (*dar un paseo*) | Wikipedia ES, OpenSubtitles, UD AnCora, news corpora |
-| **Basque** | Native ergativity (all four verb paradigms), agglutinative morphology, allocutive/hitano, SOV word order, Basque auxiliary system (the direct inspiration for the Basque Engine) | Wikipedia EU, UD BDT, Euskal Herriko Unibertsitatea corpora, EiTB media |
+| **Basque** | Native ergativity (all four verb paradigms), agglutinative morphology, SOV word order, Basque auxiliary system (the direct inspiration for the Basque Engine) | Wikipedia EU, UD BDT, Euskal Herriko Unibertsitatea corpora, EiTB media |
 | **Turkish** | Obligatory evidentiality (*-mış* vs *-dı*), rich agglutination, causative/passive/middle voice chains, aorist habitual aspect, SOV order | Wikipedia TR, UD BOUN, OpenSubtitles TR, TDD corpora |
-| **Mandarin Chinese** | Tenseless encoding (tense always PRESENT), aspect as primary verbal axis, fine aspect particles (了/过/着/起来 → ASPECT_FINE), serial verb constructions, classifier system, topic-comment tendencies | Wikipedia ZH, UD Chinese-GSD, OpenSubtitles ZH, news corpora |
+| **Mandarin Chinese** | Tenseless encoding (tense PRESENT, temporally unmarked, §12.2), aspect as primary verbal axis, fine aspect particles (了/过/着/起来 → ASPECT_FINE), serial verb constructions, classifier system, topic-comment tendencies | Wikipedia ZH, UD Chinese-GSD, OpenSubtitles ZH, news corpora |
 | **Japanese** | Topic-comment (は → TOPICAL), explicit case particles (が/を/に → ABS-ERG/ABS/DAT), honorific register levels, causative-passive compounds, SOV order | Wikipedia JA, UD GSD, OpenSubtitles JA, NHK corpora |
 | **Arabic** | Obligatory dual number, perfective/imperfective as primary verbal axis, triconsonantal root system (root-to-identifier mapping by the Frontier Translator, §12.5), VSO/SVO flexibility, broken plural patterns | Wikipedia AR, UD PADT, OpenSubtitles AR, Al Jazeera corpora |
 | **English** | Baseline nominative-accusative → ergative mapping validation, passive voice frequency, phrasal verbs, complex noun phrases, relative clause nesting, the world's largest available corpus for volume | Wikipedia EN, UD EWT, OpenSubtitles EN, BNC, news corpora |
+| **Korean** *(wave 2)* | Topic marking (은/는 → TOPICAL), speech levels and honorifics (register), case particles, dative subjects, suffixal causative and passive, light verb 하다, SOV order | Wikipedia KO, UD Korean-Kaist and GSD, OpenSubtitles KO, news corpora |
+| **Bulgarian** *(wave 2)* | Renarrative evidentiality (EVIDENTIAL), aorist/imperfect crossed with perfective/imperfective aspect, postposed definite article (determiner), clitic doubling, vocative forms | Wikipedia BG, UD BTB, OpenSubtitles BG, news corpora |
+| **Russian** *(wave 2)* | Perfective/imperfective pairs and aspectual prefixes (ASPECT_FINE), six-case declension, animacy in the accusative, natural gender of referents, reflexive -ся | Wikipedia RU, UD SynTagRus, OpenSubtitles RU, news corpora |
+| **Slovene** *(wave 2)* | Productive dual number in nouns, pronouns and verbs, perfective/imperfective aspect, six-case declension, reflexive *se* | Wikipedia SL, UD SSJ, OpenSubtitles SL, news corpora |
+| **Indonesian** *(wave 2)* | Inclusive/exclusive "we" (*kita*/*kami* → clusivity), voice affixes (*meN-*/*di-*), applicative and causative *-kan*/*-i*, aspect particles (*sudah*, *sedang*, *akan*), no tense | Wikipedia ID, UD Indonesian-GSD, OpenSubtitles ID, news corpora |
+| **Tamil** *(wave 2)* | Inclusive/exclusive "we" (நாம்/நாங்கள் → clusivity), dative subjects, rich case suffixes, causative -வி, compound verbs with aspectual auxiliaries, honorific pronoun levels, SOV order | Wikipedia TA, UD TTB, OpenSubtitles TA, news corpora |
+| **Hindi** *(wave 2)* | Split ergativity (-ने in perfective transitives), dative subjects (मुझे), conjunct verbs with करना/होना (light verbs), compound verbs, causatives, honorific pronoun levels | Wikipedia HI, UD HDTB, OpenSubtitles HI, news corpora |
+| **Hungarian** *(wave 2)* | Local case system (ILL, ELA, SUP, SUB, DEL, ADE as obligatory suffixes), essive-formal and translative, potential -hat/-het, definite vs indefinite conjugation, aspectual preverbs | Wikipedia HU, UD Szeged, OpenSubtitles HU, news corpora |
 
 **Feature coverage matrix:**
 
 ```
-Feature                  ES  EU  TR  ZH  JA  AR  EN
-─────────────────────────────────────────────────────
-NOR (intransitive)       ✓   ✓   ✓   ✓   ✓   ✓   ✓
-NOR-NORK (transitive)    ✓   ✓   ✓   ✓   ✓   ✓   ✓
-NOR-NORI (intr+dat)      ✓   ✓   ✓   ~   ✓   ✓   ✓
-NOR-NORI-NORK (ditrans)  ✓   ✓   ✓   ~   ✓   ✓   ✓
-Subjunctive              ✓   ✓   ~   —   —   ✓   ~
-Potential mood           ~   ✓   ✓   ~   ✓   —   ✓
-Imperative               ✓   ✓   ✓   ✓   ✓   ✓   ✓
-Perfective/Imperfective  ✓   ✓   ✓   ✓   ✓   ✓   ✓
-ASPECT_FINE              ~   ~   ✓   ✓   ✓   ~   ~
-EVIDENTIAL               —   —   ✓   —   —   —   —
-TOPICAL case             —   —   ~   ~   ✓   —   —
-DUAL number              —   —   —   —   —   ✓   —
-Middle/Reflexive voice   ✓   ✓   ✓   —   ~   ✓   —
-Causative voice          ~   ✓   ✓   ~   ✓   —   —
-Passive voice            ✓   ✓   ✓   ✓   ✓   ✓   ✓
-Light verbs              ✓   ✓   ✓   ✓   ✓   —   ✓
-Serial verb constr.      —   —   —   ✓   ~   —   —
-Nominative→Ergative map  ✓   —   ✓   ✓   ✓   ✓   ✓
-LITERAL blocks (names)   ✓   ✓   ✓   ✓   ✓   ✓   ✓
-ILL / ELA / SUP / SUB    —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-DEL / ADE                —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-VOC                      ~   —   ~   —   —   ✓   ~
-ESS / TRANS              —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-SEM                      ~   ✓   ✓   ~   ~   ~   ~
-ABE                      —   ✓   —   —   —   —   —   (Basque: gabe postposition)
-
+Feature                  ES  EU  TR  ZH  JA  AR  EN  KO  BG  RU  SL  ID  TA  HI  HU
+───────────────────────────────────────────────────────────────────────────────────
+NOR (intransitive)       ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+NOR-NORK (transitive)    ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+NOR-NORI (intr+dat)      ✓   ✓   ✓   ~   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~   ✓   ✓   ✓
+NOR-NORI-NORK (ditrans)  ✓   ✓   ✓   ~   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+Subjunctive              ✓   ✓   ~   —   —   ✓   ~   —   ~   ~   ~   —   —   ✓   ✓
+Potential mood           ~   ✓   ✓   ~   ✓   —   ✓   ✓   ~   ~   ~   ~   ✓   ~   ✓
+Imperative               ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+Perfective/Imperfective  ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~   ✓   ✓   ~
+ASPECT_FINE              ~   ~   ✓   ✓   ✓   ~   ~   ✓   ✓   ✓   ✓   ~   ✓   ✓   ~
+EVIDENTIAL               —   —   ✓   —   —   —   —   ~   ✓   —   —   —   ~   —   —
+TOPICAL case             —   —   ~   ~   ✓   —   —   ✓   —   —   —   ~   —   ~   ~
+DUAL number              —   —   —   —   —   ✓   —   —   —   —   ✓   —   —   —   —
+Clusivity (incl/excl)    —   —   —   ~   —   —   —   —   —   —   —   ✓   ✓   —   —
+Middle/Reflexive voice   ✓   ✓   ✓   —   ~   ✓   —   ~   ✓   ✓   ✓   ~   ~   ~   ✓
+Causative voice          ~   ✓   ✓   ~   ✓   —   —   ✓   ~   ~   ~   ✓   ✓   ✓   ✓
+Passive voice            ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~
+Light verbs              ✓   ✓   ✓   ✓   ✓   —   ✓   ✓   ~   ~   ~   ~   ✓   ✓   ~
+Serial verb constr.      —   —   —   ✓   ~   —   —   ~   —   —   —   ~   ~   ~   —
+Nominative→Ergative map  ✓   —   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+LITERAL blocks (names)   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+ILL / ELA / SUP / SUB    —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+DEL / ADE                —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+VOC                      ~   —   ~   —   —   ✓   ~   ✓   ✓   ~   —   —   ✓   ✓   —
+ESS / TRANS              —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+SEM                      ~   ✓   ✓   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~
+ABE                      —   ✓   —   —   —   —   —   —   —   —   —   —   —   —   —   (Basque: gabe postposition)
 ✓ = obligatory/natural  ~ = possible/marginal  — = absent
 
-Note: Phase 1.5 SHOULD add Finnish as an 8th typological core language to provide
-obligatory coverage of Finno-Ugric case features (ILL, ELA, SUP, SUB, DEL, ADE,
-ESS, TRANS, ABE). Finnish exercises 9 of the 11 new cases as obligatory morphology.
+Note: Hungarian (wave 2) provides obligatory coverage of ILL, ELA, SUP, SUB, DEL, ADE,
+ESS and TRANS, and Basque covers ABE, so Finnish is no longer needed for coverage.
+It MAY be added later as a second Finno-Ugric witness.
 ```
 
-No single language covers every feature. The seven together cover all defined BBP features with at least one language where the feature is obligatory natural grammar.
+No single language covers every feature. The fifteen together cover every feature of the matrix with at least one language where it is obligatory natural grammar. Some BBP features fall outside the core: no core language marks noun class (§4.10) or TRIAL and PAUCAL number obligatorily; §15.7.1 puts Swahili first for noun class.
 
 ### 15.3 Phase 1 — Protocol Foundation (Months 1-3)
 
@@ -4943,7 +4949,7 @@ No single language covers every feature. The seven together cover all defined BB
 
 #### 15.3.0 Conformance Test Suite — Minimum Feature Coverage
 
-Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 11 features for all 7 typological core languages (Section 15.2). Each feature MUST have a minimum of 2 test cases per language.
+Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 11 features for the 7 wave-1 typological core languages (Section 15.2). Wave-2 languages get fixtures when they enter the corpus; they are not part of the v1.0-final gate. Each feature MUST have a minimum of 2 test cases per language.
 
 | # | Feature | Key sections | Minimum per language | Languages where obligatory |
 |---|---------|-------------|---------------------|---------------------------|
@@ -5078,7 +5084,7 @@ Before committing to a multilingual corpus, the pipeline MUST be validated end-t
 
 **Canonical lemma form.** Lexical lemmas are Han ideographs or two-character Han words in traditional script, from the bootstrap phase onward (§5.6). The bootstrap language (English) is the language of the training text, not of the lemma labels: the Frontier Translator maps English lexemes directly to Han identifiers.
 
-**Bootstrap Frontier Translator.** The first Frontier Translator trained is a monolingual English ↔ BBP-IR model. It is supervised exclusively by a world-class Teacher LLM operating on English input. Bilingual and multilingual Frontier Translators are introduced in Phase 4 (§15.6).
+**Bootstrap Frontier Translator.** The bootstrap is the first, English-only stage of the single multilingual Frontier Translator (§15.4.0.5), not a separate model. It is supervised by a world-class Teacher LLM operating on English input, and its labels already follow the pivot attestation rule of §15.4.0.7. The model grows to the other core languages in the order of §15.2 and is distilled for production in Phase 4 (§15.6).
 
 **Curriculum learning.** The bootstrap training corpus MUST follow a progressive complexity schedule, supervised at each stage by the Teacher LLM:
 
@@ -5093,14 +5099,14 @@ Before committing to a multilingual corpus, the pipeline MUST be validated end-t
 
 ### 15.4 Phase 2 — Universal Teacher and Corpus Generation (Months 3-8)
 
-**Objective:** A high-quality, typologically diverse BBP corpus spanning seven languages, generated by a world-class Universal Teacher LLM, validated by the Axiomatic Validator, and verified by round-trip testing.
+**Objective:** A high-quality, typologically diverse BBP corpus spanning the fifteen core languages in two waves (§15.2), generated by a world-class Universal Teacher LLM, validated by the Axiomatic Validator, and verified by round-trip testing.
 
 **Narrowing funnel approach.** Instead of generating 100K sentences × 7 languages simultaneously, Phase 2 adopts a depth-first strategy that produces validated intermediate results at each stage:
 
 - **Month 3-4:** 10K sentences in Spanish, fully validated (Gold + Silver). This is the proof of concept. A 10K Spanish corpus that passes all axioms is more valuable than a 700K 7-language corpus with systematic errors.
 - **Month 5-6:** Add Turkish (evidentiality stress test) and Japanese (topic-comment + case particles). 10K sentences each.
 - **Month 7-8:** Scale to remaining languages (Basque, Mandarin, Arabic, English), 10K sentences each.
-- **Month 9-12:** Scale corpus to 100K/language as toolchain matures and automation improves.
+- **Month 9-12:** Scale corpus to 100K/language as toolchain matures and automation improves. The eight wave-2 languages (§15.2) enter here, 10K sentences each to start; the pivot pipeline (§15.4.0.7) already produces translations into all of them.
 
 Each phase produces a **publishable intermediate milestone:**
 
@@ -5180,7 +5186,7 @@ The combinatorial generator operates over the Cartesian product of (lemma × val
 The Teacher LLM applies the following decision procedure for each generated (BBP-IR, language) pair:
 
 ```
-1. Can this configuration be expressed naturally in language L?
+1. Can the configuration, restricted to the features L marks, be expressed naturally in language L?
    YES → generate the best possible NL sentence. Emit pair.
    NO  → goto 2.
 
@@ -5197,9 +5203,11 @@ The Teacher LLM applies the following decision procedure for each generated (BBP
    NO  → DISCARD. Log discarded config for validity-table refinement.
 ```
 
-**Rationale for cross-linguistic fallback.** What appears semantically anomalous in a nominative-accusative language may be the natural expression of an ergative or evidential language. A configuration like `[FALL, NOR, PAST, IMPERF, EVIDENTIAL=REPORTED, S:1s]` ("I (reportedly) was falling") may be unmarked in Turkish but feel forced in English. The Teacher emits it for Turkish, tags it accordingly, and skips the English generation. The Frontier Translator for each language is trained only on pairs where the NL expression is natural for that language.
+**Rationale for cross-linguistic fallback.** What appears semantically anomalous in a nominative-accusative language may be the natural expression of an ergative or evidential language. A configuration like `[FALL, NOR, PAST, IMPERF, EVIDENTIAL=REPORTED, S:1s]` ("I (reportedly) was falling") is natural in Turkish. English does not mark evidentiality, so the English sentence renders the rest of the configuration ("I was falling"), and label projection (below) decides whether the English label keeps EVIDENTIAL=REPORTED. A configuration whose L-marked part is itself unnatural in L is emitted for another language instead and skipped for L. For each language, the Frontier Translator is trained only on pairs where the NL expression is natural in that language.
 
-**Conservative discard policy.** It is always preferable to discard a (BBP-IR, NL) pair than to emit a forced, unnatural sentence. A Frontier Translator trained on unnatural NL will learn to produce unnatural translations. The combinatorial generator produces enough pairs that aggressive filtering does not create coverage gaps — it merely shifts rare configurations to the real-world Phase C corpus (§15.4.0.5).
+**Label projection (pivot attestation, §15.4.0.7).** A configuration rendered as a sentence in language L may contain features that L does not mark, such as evidentiality in an English sentence. The pair for L keeps such a feature in its label only if the pivot translations of the sentence attest it with the same value; otherwise the label for L carries it at its unspecified or unmarked value. Features that L marks are always kept. Conversely, when L forces a value that the configuration leaves unspecified, as Turkish forces an evidential in the Phase A example below, the pair for L carries that value, because its sentence marks it. Projection is applied after the semantic check of §15.4.3 Step 3 and before the round-trip of Step 4. The Frontier Translator thus learns to add exactly the enrichment that some pivot language would force, and nothing else.
+
+**Conservative discard policy.** It is always preferable to discard a (BBP-IR, NL) pair than to emit a forced, unnatural sentence. A Frontier Translator trained on unnatural NL will learn to produce unnatural translations. The combinatorial generator produces enough pairs that aggressive filtering does not create coverage gaps — it merely shifts rare configurations to the real-world Phase C corpus (§15.4.0.4).
 
 ##### 15.4.0.4 Progressive Training Curriculum
 
@@ -5209,7 +5217,7 @@ The Frontier Translator is trained in three phases of increasing complexity. Eac
 
 The generator produces individual UAT and UET tokens — single-token BBP-IR structures representing the minimal semantic unit. The Teacher generates a short phrase or sentence fragment that expresses that single token.
 
-**Language sequencing.** Phase A begins with English and Spanish as the bootstrapping languages: both are morphologically simpler than Turkish, Japanese, or Arabic at the case/evidentiality level, both have large high-quality corpora, and both allow the earliest possible human validation (§15.4.4). The combinatorial generator for Phase A targets only the simplest configurations: base case/number/determiner values, no evidentiality, no extended voice, no classifier. The goal is to give the Frontier Translator a near-error-free foundation before introducing morphologically complex languages and constructions. Additional languages are introduced progressively as Phase A validation metrics stabilize: Turkish and Japanese enter in mid-Phase A, specifically to cover their obligatory features (evidentiality for Turkish, particle-to-case mapping for Japanese) at the token level; Arabic and Mandarin enter in Phase B, where multi-token propositions provide sufficient structural context for their aspect and agreement systems.
+**Language sequencing.** Phase A begins with English and Spanish as the bootstrapping languages: both are morphologically simpler than Turkish, Japanese, or Arabic at the case/evidentiality level, both have large high-quality corpora, and both allow the earliest possible human validation (§15.4.4). The combinatorial generator for Phase A targets only the simplest configurations: base case/number/determiner values, no evidentiality, no extended voice, no classifier. The goal is to give the Frontier Translator a near-error-free foundation before introducing morphologically complex languages and constructions. Additional languages are introduced progressively as Phase A validation metrics stabilize: Turkish and Japanese enter in mid-Phase A, specifically to cover their obligatory features (evidentiality for Turkish, particle-to-case mapping for Japanese) at the token level; Arabic and Mandarin enter in Phase B, where multi-token propositions provide sufficient structural context for their aspect and agreement systems. The wave-2 languages (§15.2) enter when their corpus does (§15.4, Month 9-12), after Phase B has stabilized for wave 1, starting again at the token level.
 
 ```
 BBP-IR (ground truth):
@@ -5222,7 +5230,7 @@ Teacher generates (NL artifact):
   JA: "食べた"             → [ate]
 ```
 
-At this phase, the Frontier Translator learns the core mapping between feature configurations and their surface realizations per language. The task is narrow and the output space is well-constrained. A model of 1-3B parameters can achieve high accuracy at this level.
+At this phase, the Frontier Translator learns the core mapping between feature configurations and their surface realizations per language. The task is narrow and the output space is well-constrained. A small model can achieve high accuracy at this level.
 
 **Phase B — Propositional synthetic curriculum (Months 5-7)**
 
@@ -5250,9 +5258,9 @@ After Phase B, the Frontier Translator has learned the structural core of NL ↔
 - Domain-specific vocabulary (legal, medical, technical)
 - Metaphor and non-compositional meaning
 
-**Note on the direction reversal.** This phase intentionally inverts the ground truth direction established in Phases A and B, and this is not a contradiction of the Inverted Ground Truth principle — it is its controlled extension. By this point, the Frontier Translator has a robust structural prior from Phases A and B. Phase C uses this prior as a filter: the Teacher's NL→BBP-IR analysis is cross-verified against the model's own Phase A/B-trained expectations (dual Teacher + Axiomatic Validator + human sampling), and pairs that diverge significantly from the structural priors are discarded. The result is that analysis-mode errors do not corrupt the training signal — they are rejected by a model that has already learned what correct BBP structure looks like.
+**Note on the direction reversal.** This phase intentionally inverts the ground truth direction established in Phases A and B, and this is not a contradiction of the Inverted Ground Truth principle — it is its controlled extension. By this point, the Frontier Translator has a robust structural prior from Phases A and B. Phase C uses this prior as a filter: the Teacher's NL→BBP-IR analysis is cross-verified (pivot translations and aggregator, §15.4.0.7, + Axiomatic Validator + human sampling) and checked against the model's own Phase A/B-trained expectations, and pairs that diverge significantly from the structural priors are discarded. The result is that analysis-mode errors do not corrupt the training signal — they are rejected by a model that has already learned what correct BBP structure looks like.
 
-For Phase C, the direction is reversed: real NL sentences are given to the Teacher in Analysis mode (NL → BBP-IR). The Teacher's output undergoes strict cross-verification (dual Teacher + Axiomatic Validator + human sampling). Only pairs with high verification confidence enter the training set. These pairs are tagged `origin: analysis` and weighted lower in the training loss to prevent analysis-mode errors from corrupting the structural priors learned in Phases A and B.
+For Phase C, the direction is reversed: real NL sentences are given to the Teacher in Analysis mode (NL → BBP-IR). The Teacher's output undergoes strict cross-verification: the pivot translations and the aggregator of §15.4.0.7, the Axiomatic Validator and human sampling. Only pairs with high verification confidence enter the training set. These pairs are tagged `origin: analysis` and weighted lower in the training loss to prevent analysis-mode errors from corrupting the structural priors learned in Phases A and B.
 
 ```
 Phase C pair (lower weight, strictly verified):
@@ -5265,17 +5273,17 @@ Phase C pair (lower weight, strictly verified):
 
 ##### 15.4.0.5 Frontier LLM Architecture and Scale
 
-The Frontier Translator is a **small, specialized model** trained exclusively for the NL ↔ BBP-IR task for a specific language or language family. It is not a general-purpose LLM.
+The Frontier Translator is **one multilingual model** trained exclusively for the NL ↔ BBP-IR task, for every input language of the typological core (§15.2) and beyond. It is specialized by task, not by language, and it is not a general-purpose LLM. One model lets the attested enrichment learned from every pivot language (§15.4.0.7) be shared across all input languages, which is the point of a single interlingua.
 
-**Why small is sufficient.** The NL ↔ BBP-IR task has three properties that make it amenable to small specialized models:
+**Why a task-specialized model suffices.** The NL ↔ BBP-IR task has three properties that make it amenable to a model far smaller than a general-purpose LLM:
 
 1. **Narrow output space.** BBP-IR is a structured JSON with a finite set of field values. The model does not generate free text — it fills a typed structure. The combinatorial space is large but well-defined, and the Axiomatic Validator rejects invalid outputs at zero cost.
 
 2. **High-quality training signal.** Phases A and B provide training pairs where the structural label is correct by construction. The model never has to learn from noisy labels. High-quality data at moderate scale outperforms noisy data at large scale for structured prediction tasks.
 
-3. **No world-knowledge required.** The Frontier Translator does not need to reason about the world — it needs to map surface linguistic structure to BBP structure. World knowledge is encoded in the Core Engine (learned over Han identifiers and their structural contexts) and in the Class A dictionary. The Frontier Translator's job is purely structural.
+3. **Structural mapping plus attested enrichment.** The Frontier Translator maps surface linguistic structure to BBP structure. Beyond that, it adds features the source leaves unmarked, but only those a pivot language would obligatorily mark (§15.4.0.7), which needs pragmatic judgment learned in training. It does not reason about the world: world knowledge lives in the Core Engine (learned over Han identifiers and their structural contexts).
 
-**Target scale:** 1B-7B parameters per Frontier Translator, per language (or language family). A 7B model fine-tuned on 500K-1M high-quality (NL, BBP-IR) pairs is expected to outperform a 70B general-purpose model on this task, because the task is narrow and the training distribution is clean.
+**Target scale:** one model for all languages. Its size is not fixed in advance: it is set by the Frontier Translator error-rate targets of §15.8, measured per language. Because the task is narrow and the training distribution is clean, a task-specialized model is expected to outperform a much larger general-purpose model on it.
 
 **Bidirectionality.** The same model is trained to perform both NL → BBP-IR and BBP-IR → NL, by training on both directions of the same pairs. A direction token (`[DIRECTION: ENCODE]` / `[DIRECTION: DECODE]`) is prepended to each training example. This makes the Frontier Translator a fully bidirectional translation model.
 
@@ -5283,11 +5291,59 @@ The Frontier Translator is a **small, specialized model** trained exclusively fo
 
 The synthesis pipeline in §15.4.3 describes the **corpus generation infrastructure** — the combinatorial generator, the Teacher contextualization step, and the verification pass. Section §15.4.0 describes the **training methodology** that the corpus supports. The two sections are complementary: §15.4.3 answers "how is the corpus built?"; §15.4.0 answers "what is the corpus for, and why is it structured this way?"
 
-Section §15.6 describes the **distillation of production-grade Frontier Translators** from the validated corpus. The distillation strategy in §15.6 is an application of the §15.4.0 methodology at production scale, using BBP-TrC (§15.4.5) as the training corpus.
+Section §15.4.0.7 defines how the pivot translations and the aggregator decide which features a label may carry beyond those the source marks; §15.4.0.3 and §15.4.0.4 Phase C apply it.
+
+Section §15.6 describes the **distillation of the production-grade Frontier Translator** from the validated corpus. The distillation strategy in §15.6 is an application of the §15.4.0 methodology at production scale, using BBP-TrC (§15.4.5) as the training corpus.
+
+##### 15.4.0.7 Pivot Attestation and the Aggregator (Normative for Training)
+
+The Inverted Ground Truth anchors the structure of every label. This section decides a second question: which features a label may carry beyond those the source sentence marks. A sentence in one language leaves implicit much that another language forces its speakers to choose: evidentiality in Turkish, the dual in Arabic, clusivity in Indonesian. BBP's FEATURES can hold all of it. The pivot method fills them from those forced choices, never by invention.
+
+**Pivot languages.** Chinese is the **lexical pivot**. A faithful, non-idiomatic Chinese translation fixes the Han identifiers (§5.6) and a skeleton whose sense is coherent in Chinese; Chinese proposes no grammatical feature except the classifier. The other pivots each propose only the features they mark obligatorily:
+
+| Feature | Primary pivot languages |
+|---------|-------------------------|
+| Lexicon (Han identifiers) | Chinese |
+| Classifier | Chinese, Japanese |
+| Register / honorific | Japanese, Korean |
+| Evidentiality | Turkish, Bulgarian |
+| Aspect, mood | Russian, Spanish |
+| Animacy | Russian, Spanish, Basque (-gan) |
+| Natural gender of the referent | Spanish, Arabic, Russian |
+| Dual | Arabic, Slovene |
+| Clusivity | Indonesian, Tamil |
+| Determiner | Spanish, Arabic |
+| Number and definiteness | Basque (absolutive -a / -ak against the bare mugagabe form) |
+| Case | Basque (role cross-check), Hindi (ergative -ne), Hungarian (local cases) |
+
+Basque cross-checks the semantic-role analysis, since the case inventory is Basque-seeded (§1.1.1); Hindi contributes its ergative -ne, Hungarian its local cases. The Basque allocutive (hitano) is not used: it is in decline and poorly handled by current models. The table names the primary pivots relied on for each feature. Any pivot also proposes the other features its language forces: for example Bulgarian and Hungarian their definite article, Hindi and Tamil their honorific pronoun levels, Korean its numeral classifiers. Noun class, person and polarity are not pivot-sourced: they come from the source only.
+
+**Procedure.** For a source sentence S:
+
+1. S is translated into Chinese and into each other pivot language.
+2. Each translation yields its own BBP-IR version of S. Its Han identifiers come from its own wording and may differ from the other versions. It proposes the features its language forces.
+3. An **aggregator** model merges the versions into one BBP-IR:
+   - It aligns the versions on their common core, the concepts and roles they share, and works from that core.
+   - **The source always wins:** a feature S marks is never overridden.
+   - For each proposed feature S does not mark, it judges whether the feature adds a non-negligible nuance that expresses S better, even when the source language has no such feature. A feature proposed by a single pivot may be accepted.
+4. The result is one BBP-IR. Proposals carry no justification and the aggregator keeps no decision log: only the BBP-IR counts. Its quality is measured on the output, by the Axiomatic Validator and by sampling (§15.4.4). Translation is interpretive and not deterministic; the deterministic step is the compilation of BBP-IR to binary.
+
+**Attestation rule (normative).** A label MAY carry a feature that the source does not mark only if at least one pivot translation expresses that feature with the same value. A feature that no pivot expresses MUST stay at its unspecified or unmarked value. The grammatical gender of a word, in the source or in a pivot, never attests natural gender (§2.3).
+
+**Where the method applies.**
+
+- **Phases A and B (synthesis):** label projection, §15.4.0.3.
+- **Phase C and the supplementary analysis pipeline of §15.4.3:** the Teacher's analysis of the source sentence is the source's own BBP-IR version. The aggregator merges it with the pivot versions, the source winning, and the merged BBP-IR is the label. A pair whose versions disagree on the common core (concepts and roles) is discarded: this is the cross-verification, together with the Axiomatic Validator and human sampling.
+
+**Production.** No pivot runs in production. The trained Frontier Translator has learned the attested enrichment and maps any input language directly to BBP-IR; the Validator and the Compiler follow (§15.6.2). *(Informative.)* A future Frontier Translator that emitted BBP binary directly would skip the BBP-IR step but not the Axiomatic Validator: its output would still have to pass it.
+
+**Accepted risk.** A pivot translation can make a forced choice that reflects a model's default rather than the meaning of S. The design accepts this risk, which is bounded by the attestation rule and by the gender rule above, and measures it on output samples.
+
+**Prior art (informative).** The closest precedent is UNL (Universal Networking Language), a UN-backed interlingua of the late 1990s with universal words, semantic relations and attributes such as tense, aspect and number. It largely failed for lack of data: annotation was manual and costly, and no large corpus was ever built. The pivot method addresses exactly that bottleneck, because current models generate the corpus at scale. AMR is a partial analogue that deliberately drops most grammar. Universal Dependencies and UniMorph annotate features with a shared vocabulary, but one language at a time, never enriching a sentence with what another language would mark.
 
 #### 15.4.1 Universal Teacher System Prompt
 
-The Universal Teacher is a world-class LLM (Claude or equivalent) operating with a comprehensive system prompt that serves as the single, authoritative interpreter of the BBP specification across all seven languages. The system prompt is the most critical engineering artifact in the entire project: every error or ambiguity in the prompt propagates systematically across the entire corpus.
+The Universal Teacher is a world-class LLM (Claude or equivalent) operating with a comprehensive system prompt that serves as the single, authoritative interpreter of the BBP specification across every core language (§15.2). The system prompt is the most critical engineering artifact in the entire project: every error or ambiguity in the prompt propagates systematically across the entire corpus.
 
 - [ ] Design Universal Teacher system prompt. MUST include:
   - Complete BBP specification (Sections 1-14, or a condensed authoritative reference).
@@ -5296,12 +5352,12 @@ The Universal Teacher is a world-class LLM (Claude or equivalent) operating with
     - Spanish: clitic analysis (*se lo di* → NOR-NORI-NORK), reflexive *se* → Middle voice, subjunctive triggers, *a personal* → no case change (already in patient role).
     - Basque: direct morphological decomposition → BBP fields (native mapping, minimal transformation).
     - Turkish: evidential suffix identification (*-mış/-dı/-yor/-ecek/-miş* combinations), agglutinative chain decomposition, causative/passive stacking.
-    - Mandarin: particle → aspect mapping (了→PERF, 过→EXPERIENTIAL, 着→CONTINUATIVE, 起来→INCOATIVE), zero-tense rule, serial verb identification, topic detection.
+    - Mandarin: particle → aspect mapping (了→PERF, 过→EXPERIENTIAL, 着→CONTINUATIVE, 起来→INCOATIVE), zero-tense rule (§12.2), serial verb identification, topic detection.
     - Japanese: particle → case mapping (が→ABS/ERG, を→ABS, に→DAT, は→TOPICAL, で→INSTRUMENTAL), register detection (です/ます→FORMAL), causative-passive compound analysis.
     - Arabic: dual detection and agreement rules, root identification, broken plural handling, aspect-primary verb analysis, VSO→ergative mapping.
     - English: baseline mapping, phrasal verb decomposition, passive identification, relative clause nesting.
   - Lexical identifier rules (§5.6.1–§5.6.3): traditional script, word-level simplified-to-traditional conversion, synthetic only for a lexicalised two-character word whose ranks fit the field, no variant folding; Aktionsart and valency set per use (§2.3).
-  - Instructions to NOT infer tense when source language does not encode it.
+  - Instructions to NOT infer tense when the source language does not encode it: tense stays PRES, temporally unmarked (§3.6). A pivot-attested tense is added by the aggregator (§15.4.0.7), not by the Teacher.
   - Instructions to emit EVIDENTIAL bound modifier tokens for Turkish (obligatory, every verb).
   - Instructions to use TEMPORAL ASPECT_FINE for Mandarin aspect particles and Russian prefixes.
   - Instructions to use TOPICAL case for Japanese は and Korean 은/는.
@@ -5310,10 +5366,10 @@ The Universal Teacher is a world-class LLM (Claude or equivalent) operating with
   - [ ] Full preposition/particle elimination rules (§12.0.2), including:
     - Complete preposition-to-case mapping table (§12.0.2.1).
     - List of prepositions that ARE emitted as tokens (§12.0.2.2, categories A–E).
-    - Worked examples for all 7 core languages demonstrating elimination (§12.0.2.3).
+    - Worked examples for the 7 wave-1 core languages demonstrating elimination (§12.0.2.3).
     - Rules for ambiguous markers (Finnish -lla/-llä, Japanese に, Spanish de/para).
     - English phrasal verb decomposition procedure.
-- [ ] Validate prompt on 50 manually selected test sentences per language (350 total). Sentences MUST cover every feature marked ✓ in the coverage matrix (Section 15.2).
+- [ ] Validate prompt on 50 manually selected test sentences per language (350 total). Sentences MUST cover every feature marked ✓ in a wave-1 column of the coverage matrix (Section 15.2).
 - [ ] Iterate prompt until weighted error rate < 3% on the test set (as measured by Axiomatic Validator + human review for Spanish/Basque).
 
 #### 15.4.2 Source Corpus Selection
@@ -5380,9 +5436,11 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 │ Direction A — Structural: Axiomatic Validator confirms    │
 │   the token is well-formed. CRITICAL fail → discard.      │
 │                                                           │
-│ Direction B — Semantic: a second LLM (or the same with   │
+│ Direction B — Semantic: a second LLM (or the same with    │
 │   a verification prompt) confirms that the generated      │
-│   sentence actually exhibits the requested configuration. │
+│   sentence exhibits every feature of the configuration    │
+│   that L marks. Features L does not mark are left to      │
+│   label projection (§15.4.0.3), applied before Step 4.    │
 │   Failures in either direction discard the pair.          │
 │   Successes produce a verified (token, context) pair.     │
 └────────────────────────┬─────────────────────────────────┘
@@ -5399,7 +5457,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 
 **Why this matters for corpus quality.** In the analysis pipeline, every token is produced by LLM inference over ambiguous natural text. In the synthesis pipeline, the token is produced by deterministic lookup against the generator's validity table; LLM inference only produces the natural-language wrapper. The structural signal — case, TAM, argument roles — is never at risk of LLM hallucination. The corpus quality ceiling is determined by the completeness and accuracy of the validity table, not by LLM linguistic analysis reliability.
 
-**Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator + cross-verification step and are tagged with provenance (`origin: analysis`) in the corpus metadata. The validated proportion from the synthesis pipeline serves as the quality anchor.
+**Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator step, are cross-verified by the pivot translations and the aggregator (§15.4.0.7), and are tagged with provenance (`origin: analysis`) in the corpus metadata. Synthesis pairs for a language that does not mark every feature of the configuration go through label projection (§15.4.0.3) between Steps 3 and 4. The validated proportion from the synthesis pipeline serves as the quality anchor.
 
 - [ ] Implement combinatorial pair generator: for each lemma (Han identifier or Class A dictionary entry), enumerate valid feature configurations per grammatical category (verb: system × aspect × voice × mood × tense × person; noun: case × number × determiner × classifier × animacy × noun_class × register).
 - [ ] Implement LLM contextualization batch system. Prompt templates per language per feature configuration. Target: 10 distinct sentence contexts per (lemma, config) pair for frequent lemmas; 3 for rare lemmas.
@@ -5413,7 +5471,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 
 #### 15.4.4 Quality Assurance
 
-- [ ] **Human validation (Spanish, Basque):** Author manually reviews 500 randomly sampled instances per language. Records systematic error patterns. Feeds corrections back into system prompt. This is the ground truth calibration — the only point where human linguistic judgment directly validates the Teacher's output.
+- [ ] **Human validation (Spanish, Basque):** Author manually reviews 500 randomly sampled instances per language. Records systematic error patterns. Feeds corrections back into system prompt. This is the ground truth calibration — the only point where human linguistic judgment directly validates the Teacher's output. For the other thirteen core languages (§15.2), quality rests on the Axiomatic Validator, the pivot cross-verification of §15.4.0.7 and sampled review.
 - [ ] **Cross-validation with UD treebanks:** For sentences sourced from Universal Dependencies, compare Teacher's case assignments against UD dependency labels. Ergative/absolutive assignments should be consistent with UD's agent/patient analysis. Systematic disagreements reveal Teacher bias.
 - [ ] **Adversarial review:** Author designs 100 "trap" sentences per language — sentences with known ambiguities, scope interactions, or cross-linguistic pitfalls. Verifies Teacher handles them correctly. Examples:
   - Spanish: "No todos los estudiantes aprobaron" (negation scope).
@@ -5482,7 +5540,7 @@ The three-layer architecture (Frontier Translator → Core Engine → output) in
 
 **Break-even analysis.** Let C₁ be the cost of Frontier Translation (NL→BBP-IR→binary), C₂ be the cost of Core Engine inference on the BBP stream, and C_text be the cost of a text-based LLM processing the same query end-to-end. BBP is cost-effective when C₁ + C₂ < C_text. Given that BBP streams are ~40% shorter than BPE token sequences for the same content (§14.3), and dense O(N²) attention is the relevant baseline for pre-training, the Core Engine's attention cost is ~36% of the text model's for the same semantic content (0.6² = 0.36). At inference time, modern attention optimizations (Flash Attention, KV-cache, sliding window) alter absolute compute, but shorter sequences still yield proportionally lower KV-cache memory, faster prefill, and a larger effective context window. The approximate break-even condition is: C₁ < 0.64 × C_text.
 
-**Frontier Translators as distilled specialists.** A Frontier Translator for Spanish→BBP does not need to be a general-purpose LLM. It can be a fine-tuned 3B-7B model (§15.6) trained specifically on NL→BBP-IR translation. The Frontier Translator's task is narrower than general text generation: it maps structured input (parsed sentences) to structured output (JSON). This is precisely the kind of task where small, specialized models excel. The break-even condition becomes achievable because C₁ is the cost of a small specialist, not a world-class LLM.
+**Frontier Translators as distilled specialists.** The Frontier Translator does not need to be a general-purpose LLM. It can be a fine-tuned multilingual model far smaller than a world-class LLM (§15.4.0.5, §15.6), trained specifically on NL→BBP-IR translation. The Frontier Translator's task is narrower than general text generation: it maps structured input (parsed sentences) to structured output (JSON). This is precisely the kind of task where small, specialized models excel. The break-even condition becomes achievable because C₁ is the cost of a small specialist, not a world-class LLM.
 
 **Primary value proposition — translate-once, reason-many.** The Layer 1 bottleneck argument applies primarily to single-query latency. For scenarios where the same content is processed multiple times, the translation cost is amortized: translate once, query the Core Engine many times. BBP's strongest use cases are:
 
@@ -5523,7 +5581,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1); for CONTROL, the selector (25b, its own categorical embedding table, §11.5) and the payload (30b, embedded per selector, by the value path when numeric).
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1); the backward distance of a PLACEHOLDER_RESOLVE (§8.4.1), its numeric payload, likewise by the value path; for CONTROL, the selector (25b, its own categorical embedding table, §11.5) and the payload (30b, embedded per selector, by the value path when numeric).
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -5681,22 +5739,15 @@ fine-tuning format rather than a pre-training format.
 
 ### 15.6 Phase 4 — Frontier Translator Distillation (Months 12-18)
 
-**Objective:** Distill lightweight, fast, production-grade Frontier Translators from the validated corpus, replacing the expensive Universal Teacher for real-time operation.
+**Objective:** Distill a lightweight, fast, production-grade multilingual Frontier Translator from the validated corpus, replacing the expensive Universal Teacher for real-time operation.
 
 #### 15.6.1 Distillation Strategy
 
-The Universal Teacher (world-class LLM) was used to generate the corpus but is too large and expensive for production inference. Frontier Translators are small models (1B-7B parameters) fine-tuned exclusively on the NL ↔ BBP-IR task for a specific language or language family, trained using the Inverted Ground Truth methodology defined in §15.4.0. The distillation process here is the production-scale instantiation of §15.4.0: the same curriculum (Phases A, B, C), the same ground truth direction (BBP-IR as anchor), and the same quality guarantees — applied at BBP-TrC scale.
+The Universal Teacher (world-class LLM) was used to generate the corpus but is too large and expensive for production inference. The Frontier Translator is one multilingual model, far smaller than the Teacher (§15.4.0.5), fine-tuned exclusively on the NL ↔ BBP-IR task and trained using the Inverted Ground Truth methodology defined in §15.4.0. The distillation process here is the production-scale instantiation of §15.4.0: the same curriculum (Phases A, B, C), the same ground truth direction (BBP-IR as anchor), and the same quality guarantees — applied at BBP-TrC scale.
 
-- [ ] **Per-language Frontier Translators (priority):**
-  - Spanish NL → BBP-IR (and reverse).
-  - Basque NL → BBP-IR (and reverse).
-  - English NL → BBP-IR (and reverse).
-  - Turkish NL → BBP-IR (and reverse).
-- [ ] **Per-family Frontier Translators (second priority):**
-  - CJK Translator: Mandarin + Japanese (shared writing system challenges, similar structural features for BBP purposes).
-  - Semitic Translator: Arabic (+ future Hebrew, Amharic).
-- [ ] Base model selection: evaluate Llama 3, Mistral, Qwen, Gemma in the 3B-7B range. Select based on multilingual capability in the target language.
-- [ ] Training data: the language-specific partition of BBP-TrC. Each instance is a (NL sentence, BBP-IR JSON) pair used in both directions.
+- [ ] **One multilingual Frontier Translator**, NL ↔ BBP-IR in both directions, distilled in the order of the waves of §15.2: the wave-1 languages first (Spanish, English, Basque and Turkish, then Japanese, Mandarin and Arabic), then the wave-2 languages.
+- [ ] Base model selection: evaluate multilingual open models (Llama, Mistral, Qwen, Gemma or their successors) across a range of sizes. Select on measured multilingual capability over every core language, not on one target language.
+- [ ] Training data: all of BBP-TrC, every language together. Each instance is a (NL sentence, BBP-IR JSON) pair used in both directions.
 - [ ] Evaluation: compare against Universal Teacher on 1,000 held-out sentences per language. Target: < 5% relative degradation in Validator pass rate and round-trip fidelity.
 
 #### 15.6.2 Production Deployment Architecture
@@ -5709,7 +5760,7 @@ The Universal Teacher (world-class LLM) was used to generate the corpus but is t
                                    │ NL text
                     ┌──────────────▼───────────────┐
                     │    Frontier Translator        │
-                    │    3B-7B, per-language         │
+                    │    Multilingual model         │
                     │    Latency: < 200ms           │
                     └──────────────┬───────────────┘
                                    │ BBP-IR JSON
@@ -5740,12 +5791,12 @@ The Universal Teacher (world-class LLM) was used to generate the corpus but is t
 
 #### 15.7.1 Language Expansion
 
-- [ ] Add new Frontier Translators for additional languages. Priority by speaker count and typological diversity:
-  - Tier 1: Hindi (light verbs, SOV, ergative split), Korean (topic-comment, honorifics, agglutination), Russian (aspect pairs, fine aspect prefixes).
-  - Tier 2: Swahili (Bantu noun classes, applicative voice), Quechua (evidentiality + ergativity, agglutination), Finnish (15 grammatical cases, agglutination).
-  - Tier 3: community-contributed Frontier Translators for additional languages.
+- [ ] Extend the multilingual Frontier Translator to languages beyond the fifteen-language core (§15.2; Hindi, Korean and Russian, once listed here, are now wave-2 core languages). Priority by speaker count and typological diversity:
+  - Tier 1: Swahili (Bantu noun classes, applicative voice; no core language marks noun class), Quechua (evidentiality + ergativity, agglutination).
+  - Tier 2: Finnish (15 grammatical cases, agglutination; a second Finno-Ugric witness, MAY per §15.2).
+  - Tier 3: community-contributed corpora for additional languages.
 - [ ] Each new language generates additional BBP corpus that incrementally refines the Core Engine via continued training.
-- [ ] The Core Engine serves as a **semantic validation oracle** for new Frontier Translators: if a translator produces BBP that the Core Engine processes incoherently (low confidence, inconsistent outputs), it signals a translator quality issue.
+- [ ] The Core Engine serves as a **semantic validation oracle** for each language the Frontier Translator learns: if the translator produces BBP for that language that the Core Engine processes incoherently (low confidence, inconsistent outputs), it signals a translator quality issue.
 
 #### 15.7.2 Core Engine Evolution
 
@@ -5793,8 +5844,9 @@ Volume is a consequence of quality, not a target in itself. A corpus that reache
 |-------|-----------|------------|--------------|-----------|
 | Phase 2 — corpus generation | ES, EN | < 3% | < 8% | Phase 3 entry |
 | Phase 2 — corpus generation | EU, TR, JA, ZH, AR | < 5% | < 12% | Phase 3 entry |
-| Phase 3 — Core Engine pre-training | All 7 | < 2% | < 5% | Core Engine quality floor |
-| Phase 4 — Frontier distillation | All 7 | < 3% | < 8% | Production release |
+| Phase 2 — wave-2 corpus generation | KO, BG, RU, SL, ID, TA, HI, HU | < 5% | < 12% | Production release of each wave-2 language |
+| Phase 3 — Core Engine pre-training | Wave 1 (all 7) | < 2% | < 5% | Core Engine quality floor |
+| Phase 4 — Frontier distillation | Each language released | < 3% | < 8% | Production release of that language |
 
 ### 15.9 BBP Readiness Scorecard
 
@@ -5814,15 +5866,15 @@ The specification SHOULD NOT move from "Release Candidate" to "Released" until t
 | AST_OPAQUE density (Rust) | < 20% | TBD | BBP-AST release |
 | Core Engine axiom violation rate | < 2% | TBD | Phase 3 |
 | Compositional generalization (held-out combos) | > 90% | TBD | Phase 3 |
-| Teacher accuracy on ILL/ELA/SUP/DEL/ADE (Finnish) | < 8% error | TBD | Phase 1.5 |
+| Teacher accuracy on ILL/ELA/SUP/DEL/ADE (Hungarian, or Finnish if added) | < 8% error | TBD | Wave 2 (Phase 1.5 if Finnish is added) |
 | Teacher accuracy on VOC (Arabic, Latin) | < 5% error | TBD | v1.0 release |
-| Teacher accuracy on ESS vs TRANS (Finnish) | < 10% error | TBD | Phase 1.5 |
+| Teacher accuracy on ESS vs TRANS (Hungarian, or Finnish if added) | < 10% error | TBD | Wave 2 (Phase 1.5 if Finnish is added) |
 | Round-trip VOC preservation (Latin 50 sentences) | > 3.0 mean | TBD | v1.0 release |
-| Finnish case disambiguation (SUP vs ADE) | > 85% precision | TBD | Phase 1.5 |
+| Local-case disambiguation, SUP vs ADE (Hungarian, or Finnish if added) | > 85% precision | TBD | Wave 2 (Phase 1.5 if Finnish is added) |
 | Preposition leak rate (Teacher emitting relational words as tokens) | < 3% of obl phrases | TBD | v1.0 release |
 | BPE-to-BBP token ratio (English, general prose) | < 0.45 | TBD | v1.0 release |
 | BPE-to-BBP token ratio (Spanish, general prose) | < 0.50 | TBD | v1.0 release |
-| BPE-to-BBP token ratio (Finnish, general prose) | < 0.55 | TBD | Phase 1.5 |
+| BPE-to-BBP token ratio (Hungarian, or Finnish if added; general prose) | < 0.55 | TBD | Wave 2 (Phase 1.5 if Finnish is added) |
 | Ambiguous preposition resolution accuracy (Spanish de/para, Japanese に) | > 90% | TBD | v1.0 release |
 | Round-trip fidelity after preposition reconstruction (Renderer) | > 3.5 mean | TBD | v1.0 release |
 
@@ -7480,6 +7532,32 @@ FEATURES:
 Wire: [LEMMA=0x6C000014][FEATURES=0x40000003]
 ```
 
+**Vector PH-1:** PLACEHOLDER_RESOLVE, token 7 of §8.4.2, resolving the PLACEHOLDER pronoun at token 2 (d = 5)
+
+```
+LEMMA:
+  bit  31    = 0             Entity discriminator
+  bits 30–25 = 110110        meta_type=CONTROL(54=0o66)
+  bits 24–0  = 0x041         selector=PLACEHOLDER_RESOLVE (65, §11.5)
+
+  (0  << 31) = 0x00000000
+  | (54 << 25)= 0x6C000000
+  | 65       = 0x00000041
+  ──────────────────────────
+  LEMMA      = 0x6C000041
+
+FEATURES:
+  bits 31–30 = 00            flow=UNIT
+  bits 29–0  = 5             backward distance d = 7 − 2 (§8.4.1)
+
+  (0 << 30)  = 0x00000000
+  | 5        = 0x00000005
+  ──────────────────────────
+  FEATURES   = 0x00000005
+
+Wire: [LEMMA=0x6C000041][FEATURES=0x00000005]
+```
+
 **Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
 
 ```
@@ -8191,7 +8269,7 @@ No hard thresholds — the value proposition of BBP-AST is navigability, not com
 
 ### H.4 Round-Trip Semantic Fidelity
 
-**Methodology:** Process 350 sentences (50 per language × 7 languages) through the full pipeline: NL → Teacher → BBP-IR → Validator → Compiler → Binary → Decoder → BBP-IR → Renderer → NL. Human evaluators score semantic equivalence on a 1–5 scale.
+**Methodology:** Process 350 sentences (50 per language × the 7 wave-1 languages, §15.2) through the full pipeline: NL → Teacher → BBP-IR → Validator → Compiler → Binary → Decoder → BBP-IR → Renderer → NL. Human evaluators score semantic equivalence on a 1–5 scale.
 
 **Metrics:**
 
@@ -8295,6 +8373,18 @@ The following companion documents are scoped for future development. They do NOT
 ---
 
 ## Appendix J: Changelog History
+
+### Changelog (r43 → r44)
+
+Normative revision. Writes the author's Frontier Translator design into the specification: a multi-pivot training method with an aggregator inside the Inverted Ground Truth methodology (§15.4.0), one multilingual Frontier Translator, a fifteen-language typological core in two waves, and an attestation rule for features the source does not mark. It also reactivates PLACEHOLDER (cataphora), suspended in r43, with a BBP-64 layout.
+
+| ID | Change | Section | Description |
+|----|--------|---------|-------------|
+| N-1 | PLACEHOLDER_RESOLVE carries a relative backward distance | §2.6, §8.4.1, §8.4.2, §8.4.3, §8.4.4, §11.5, §13.2.1 B6, §14.1, §15.5.1, App D.3 PH-1 (new), README | NORMATIVE CHANGE (author decision, r43 suspension lifted): PLACEHOLDER still used the pre-BBP-64 design, a "local placeholder ID" in the pronoun's FEATURES, which collided with its case, number and determiner, and an 11-bit Deklinabidea reinterpreted as that ID in PLACEHOLDER_RESOLVE. IDs are removed. The PLACEHOLDER pronoun is a plain PRONOUN with determiner=PLACEHOLDER. PLACEHOLDER_RESOLVE (selector 0x041 in the LEMMA, §11.5) carries in FEATURES bits 29–0 the backward distance d ≥ 2, in logical tokens, to the pronoun it resolves, as REFERENCE and MATH_ERROR do since r43; it still binds the pronoun to the referent immediately before it. The parser keeps the positions of unresolved placeholders instead of an ID table, and a distance that does not land on an unresolved PLACEHOLDER of the same sentence is an error. The referent is defined as the unit or block ending immediately before the PLACEHOLDER_RESOLVE, or before the consecutive run of PLACEHOLDER_RESOLVE tokens when several cataphors share it, identified by its opening token. B6 now requires exactly one PLACEHOLDER_RESOLVE per PLACEHOLDER, and requires each PLACEHOLDER_RESOLVE to have d ≥ 2, to land on an unresolved PLACEHOLDER of its sentence and to follow its referent. §8.4.4 names the encoder (Teacher in training, Frontier Translator in production); §2.6 lists PLACEHOLDER_RESOLVE among the inline pointers. BBP-IR: `placeholder_id` is removed and the CONTROL token, written as in Appendix E, gains `placeholder_target` (absolute index; the Compiler writes the distance). The distance is embedded by the value path. The §8.4.2 example names its SENT_END selector (B1). The r43 suspension was lifted because the Chinese-pivot design is a training method (§15.4.0.7): in production the source's cataphora still reaches the Frontier Translator. Version bumped to r44. |
+| N-2 | Pivot attestation and the aggregator inside the Inverted Ground Truth | §1.1.1, §15.4.0.3, §15.4.0.4, §15.4.0.6, §15.4.0.7 (new), §15.4.3 Step 3 | NORMATIVE CHANGE (author design, 2026-12-11): the specification said how a label's structure is anchored (BBP-IR first, NL generated) but not which features a label may carry beyond those the source marks. New §15.4.0.7: Chinese is the lexical pivot (Han identifiers) and proposes only the classifier; the other pivot languages propose the features they mark obligatorily (table); each translation yields its own BBP-IR version, and an aggregator merges them on their common core, the source always winning. Proposals carry no justification and no decision log is kept: quality is measured on the output. Attestation rule: a feature the source does not mark MAY be added only if some pivot expresses it with the same value; grammatical gender never attests natural gender; noun class, person and polarity come from the source only; Basque hitano is not used. Placement, author decision: the pivots work inside §15.4.0 and do not replace the Inverted Ground Truth. In synthesis (Phases A and B) they drive the new label projection of §15.4.0.3: the fallback test of step 1 now asks whether the configuration restricted to the features L marks is natural in L, the §15.4.3 Step 3 semantic check covers only those features, and projection runs between Steps 3 and 4. In Phase C and the §15.4.3 supplementary analysis pipeline they replace the "dual Teacher" cross-verification: the Teacher's analysis is the source's own version, the aggregator's merge is the label, and a pair whose versions disagree on the common core is discarded. The method is a training method: no pivot runs in production, where the trained Frontier Translator reads the original (§1.1.1). An informative note covers direct emission of binary, still subject to the Validator, and UNL as prior art. |
+| N-3 | One multilingual Frontier Translator | Prologue, §1.2, §15 (introduction), §15.3.5, §15.4.0.3, §15.4.0.4, §15.4.0.5, §15.4.0.6, §15.5.0, §15.6, §15.6.1, §15.6.2, §15.7.1, README | ARCHITECTURE CHANGE (author decision, 2026-12-11): the Frontier Translators were planned as small models per language or per language family (Spanish, Basque, English, Turkish; then a CJK and a Semitic translator), 1B-7B parameters each. They become one multilingual model, specialized by task and not by language, so that the attested enrichment learned from every pivot language (§15.4.0.7) is shared across all input languages. The "1B-7B per language" target is withdrawn without a replacement figure: the size is set by the per-language error-rate targets of §15.8, and the argument that a task-specialized model beats a much larger general-purpose one is kept. §15.6.1 distils that one model in the order of the waves of §15.2 and trains it on all of BBP-TrC; evaluation stays per language. The §15.3.5 English bootstrap becomes the first, English-only stage of that model, with labels under §15.4.0.7. §15.7.1 extends the one model to languages beyond the core instead of adding translators; Hindi, Korean and Russian leave its tiers because they are now core, and Swahili leads because no core language marks noun class. |
+| N-4 | Typological core of fifteen languages in two waves | §1.8, §12.0.2.3, §12.0.2.4, §15.2, §15.3.0, §15.4, §15.4.0.4, §15.4.1, §15.4.4, §15.8, §15.9, App H.4 | NORMATIVE CHANGE (author decision, 2026-12-11): the core grows from seven languages to the union of that core and the pivot languages of §15.4.0.7. Wave 1 is the original seven (ES, EU, TR, ZH, JA, AR, EN; English stays as the Phase A bootstrapping language although it is not a pivot). Wave 2 adds KO, BG, RU, SL, ID, TA, HI, HU at the Phase 2 scaling step. The staging is kept: every gating artefact (CTS Sprint 1 and the v1.0-final gate, the Teacher's per-language guides and 350-sentence validation set, the worked examples §15.4.1 requires, the H.4 round-trip evaluation) stays on wave 1, and wave-2 languages get theirs when they enter. §15.2 gains eight table rows and eight matrix columns; a Clusivity row is added. The claim that the core covers every feature is narrowed to the features of the matrix, checked over it, and the text now names what the core does not cover (noun class, TRIAL, PAUCAL). §1.8 and §12.0.2.3 no longer claim seven-language coverage that their content does not have. Hungarian covers ILL, ELA, SUP, SUB, DEL, ADE, ESS and TRANS, so the Phase 1.5 "SHOULD add Finnish" note becomes a MAY, and the four Finnish rows of the §15.9 Scorecard measure Hungarian at wave 2, or Finnish at Phase 1.5 if it is added. The Basque row drops the allocutive (hitano), which the author excludes as in disuse. §15.8 gains a wave-2 row reusing the existing non-bootstrap targets (< 5% / < 12%), and Phases 3 and 4 name wave 1 and per-language release. §15.4.4 notes that only Spanish and Basque have direct human validation. |
+| S-1 | No inference without pivot attestation | §2.3, §3.8, §12.2, §13.2, §15.2 (Mandarin row), §15.4.0.5, §15.4.1 | SEMANTICS SHIFT (author decision, 2026-12-11): three rules forbade adding what the source does not mark, which contradicts the attestation rule of §15.4.0.7. §2.3: natural_gender MUST still be set when the source lexicalizes it; otherwise it MAY be set only when a pivot translation lexicalizes the sex of the referent, else GENDER_UNSPECIFIED; a source value is never overridden; and grammatical gender, of a source word or a pivot word, never attests it (so a grammatically masculine pivot noun such as Russian врач does not make a doctor male). Since no pivot runs in production, §2.3 states the rule as what the training labels carry and the Translator learns. §13.2, §15.4.1, §12.2 and the Mandarin row: the Teacher never infers tense, which stays PRES, temporally unmarked (tense has no unspecified value); a pivot-attested tense is added to training labels by the aggregator. §3.8: evidentiality is omitted when the source has no evidential system and no pivot would mark one. §15.4.0.5 point 3, "No world-knowledge required… purely structural", becomes "Structural mapping plus attested enrichment": the Frontier Translator adds only pivot-attested features, a pragmatic judgment learned in training, and still does not reason about the world; the stale "Class A dictionary" mention is dropped. |
 
 ### Changelog (r42 → r43)
 

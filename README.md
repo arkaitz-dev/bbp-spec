@@ -1,6 +1,6 @@
 # BBP: Basque Binary Protocol
 ### A Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
-**Status:** Working Draft (v1.0-draft-r43) — Theoretical Specification. No implementation exists yet.
+**Status:** Working Draft (v1.0-draft-r44) — Theoretical Specification. No implementation exists yet.
 
 Natural language was not designed for machines. It is ambiguous, context-dependent, and relies heavily on positional syntax. Yet, modern AI architecture forces models to use human text as their internal representation for everything: prompts, JSON APIs, inter-agent communication, and Chain-of-Thought reasoning.
 
@@ -25,7 +25,7 @@ By combining these tokens, systems exchange **structured semantic primitives** i
 
 BBP does not eliminate natural language; it confines it to the human interface layer. The protocol defines a three-tier ecosystem:
 
-1. **Frontier Translators (NL ↔ BBP):** Specialized LLMs trained exclusively to translate human language into BBP-IR (a JSON intermediate representation) and back. They perform the hard disambiguation work once, at the boundary. They are the *only* components that ever touch natural language text.
+1. **Frontier Translator (NL ↔ BBP):** One multilingual LLM trained exclusively to translate any human language into BBP-IR (a JSON intermediate representation) and back. Its training labels are built through a Chinese lexical pivot and other pivot languages that add the grammatical nuances each one forces; in production it reads the original directly. It performs the hard disambiguation work once, at the boundary. It is the *only* component that ever touches natural language text.
 2. **Core Cognitive Engine:** A purpose-built LLM that ingests and emits only 64-bit BBP streams. Its tokenizer consumes typed semantic tokens; its vocabulary is the structured space of valid token combinations. The hypothesis is that reasoning over explicit, role-marked semantic structure produces measurable advantages over reasoning in natural language tokens — a claim the specification frames as falsifiable and testable, not assumed.
 3. **Inter-Agent Protocol:** Agents that share BBP communicate by transmitting binary streams directly over the wire. No natural language involved, no parsing uncertainty, no pronoun resolution ambiguity.
 
@@ -94,7 +94,7 @@ Classical symbolic AI asked symbols to carry knowledge and reasoning too, and st
 
 ## Epistemic Status
 
-BBP v1.0-draft-r43 is a **theoretical specification and falsifiable hypothesis**. No toolchain has been implemented. No Frontier Translator has been trained. No Core Engine exists. No empirical data supports or refutes the architecture's core claims.
+BBP v1.0-draft-r44 is a **theoretical specification and falsifiable hypothesis**. No toolchain has been implemented. No Frontier Translator has been trained. No Core Engine exists. No empirical data supports or refutes the architecture's core claims.
 
 The specification defines a micro-experiment (Stage 0) as the first empirical test — a 125M-parameter model trained on a domain-restricted corpus of 50K BBP token pairs, with explicit go/no-go criteria and documented fallback paths if the architecture fails to validate.
 
@@ -102,5 +102,5 @@ The hypothesis is: a neuro-symbolic system built on this specific combination wi
 
 ## Explore Further
 
-Read the [full specification (draft-r43)](https://github.com/arkaitz-dev/bbp-spec/blob/master/bbp-spec.md) to explore the complete token format, the 29-case inventory, the *Inverted Ground Truth* corpus generation methodology, the axiomatic validation framework, and the staged training roadmap.
+Read the [full specification (draft-r44)](https://github.com/arkaitz-dev/bbp-spec/blob/master/bbp-spec.md) to explore the complete token format, the 29-case inventory, the *Inverted Ground Truth* corpus generation methodology, the axiomatic validation framework, and the staged training roadmap.
 
