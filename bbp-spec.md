@@ -91,7 +91,7 @@ BBP is, in the end, the fusion of two things: a very rich grammar and the Chines
 
 **Why the two fit.** A Chinese character is an isolating, uninflected lemma: a dense concept that leaves its grammar to context. BBP's grammar is exactly that context, made explicit. Chinese is the language that marks least grammar on the word, and BBP's FEATURES mark the most. The resulting unit, an isolating concept in the LEMMA inside a fusional frame with explicit roles in FEATURES, exists in no natural language.
 
-The choice is a judgment about fitness, not a necessity, made on the same criterion that kept ergativity and dropped agglutination: take from each language what serves a machine consumer best. BBP takes the Chinese lexicon, not Chinese grammar. Every grammatical category comes from the FEATURES layout, and the Frontier Translator decides by meaning whether two characters form one word (§5.6.3).
+The choice is a judgment about fitness, not a necessity, made on the same criterion that kept ergativity and dropped agglutination: take from each language what serves a machine consumer best. BBP takes the Chinese lexicon, not Chinese grammar. Every grammatical category comes from the FEATURES layout, and the Frontier Translator decides by meaning whether two characters form one word (§5.6.3). Chinese also serves as the lexical pivot when the Frontier Translator is trained: training labels are built from a Chinese translation of each sentence, decorated with the features the source and other pivot languages mark (§15.4.0.7). In production the Frontier Translator reads the original directly.
 
 The name stays *Basque*, because it records where the design began and because ergative role-marking is still its core, as the note above explains.
 
@@ -5191,6 +5191,8 @@ The Teacher LLM applies the following decision procedure for each generated (BBP
 
 **Rationale for cross-linguistic fallback.** What appears semantically anomalous in a nominative-accusative language may be the natural expression of an ergative or evidential language. A configuration like `[FALL, NOR, PAST, IMPERF, EVIDENTIAL=REPORTED, S:1s]` ("I (reportedly) was falling") may be unmarked in Turkish but feel forced in English. The Teacher emits it for Turkish, tags it accordingly, and skips the English generation. The Frontier Translator for each language is trained only on pairs where the NL expression is natural for that language.
 
+**Label projection (pivot attestation, §15.4.0.7).** A configuration rendered as a sentence in language L may contain features that L does not mark, such as evidentiality in an English sentence. The pair for L keeps such a feature in its label only if the pivot translations of the sentence attest it with the same value; otherwise the label for L carries it unspecified. Features that L marks are always kept. The Frontier Translator thus learns to add exactly the enrichment that some pivot language would force, and nothing else.
+
 **Conservative discard policy.** It is always preferable to discard a (BBP-IR, NL) pair than to emit a forced, unnatural sentence. A Frontier Translator trained on unnatural NL will learn to produce unnatural translations. The combinatorial generator produces enough pairs that aggressive filtering does not create coverage gaps — it merely shifts rare configurations to the real-world Phase C corpus (§15.4.0.5).
 
 ##### 15.4.0.4 Progressive Training Curriculum
@@ -5242,9 +5244,9 @@ After Phase B, the Frontier Translator has learned the structural core of NL ↔
 - Domain-specific vocabulary (legal, medical, technical)
 - Metaphor and non-compositional meaning
 
-**Note on the direction reversal.** This phase intentionally inverts the ground truth direction established in Phases A and B, and this is not a contradiction of the Inverted Ground Truth principle — it is its controlled extension. By this point, the Frontier Translator has a robust structural prior from Phases A and B. Phase C uses this prior as a filter: the Teacher's NL→BBP-IR analysis is cross-verified against the model's own Phase A/B-trained expectations (dual Teacher + Axiomatic Validator + human sampling), and pairs that diverge significantly from the structural priors are discarded. The result is that analysis-mode errors do not corrupt the training signal — they are rejected by a model that has already learned what correct BBP structure looks like.
+**Note on the direction reversal.** This phase intentionally inverts the ground truth direction established in Phases A and B, and this is not a contradiction of the Inverted Ground Truth principle — it is its controlled extension. By this point, the Frontier Translator has a robust structural prior from Phases A and B. Phase C uses this prior as a filter: the Teacher's NL→BBP-IR analysis is cross-verified against the model's own Phase A/B-trained expectations (pivot translations and aggregator, §15.4.0.7, + Axiomatic Validator + human sampling), and pairs that diverge significantly from the structural priors are discarded. The result is that analysis-mode errors do not corrupt the training signal — they are rejected by a model that has already learned what correct BBP structure looks like.
 
-For Phase C, the direction is reversed: real NL sentences are given to the Teacher in Analysis mode (NL → BBP-IR). The Teacher's output undergoes strict cross-verification (dual Teacher + Axiomatic Validator + human sampling). Only pairs with high verification confidence enter the training set. These pairs are tagged `origin: analysis` and weighted lower in the training loss to prevent analysis-mode errors from corrupting the structural priors learned in Phases A and B.
+For Phase C, the direction is reversed: real NL sentences are given to the Teacher in Analysis mode (NL → BBP-IR). The Teacher's output undergoes strict cross-verification: the pivot translations and the aggregator of §15.4.0.7, the Axiomatic Validator and human sampling. Only pairs with high verification confidence enter the training set. These pairs are tagged `origin: analysis` and weighted lower in the training loss to prevent analysis-mode errors from corrupting the structural priors learned in Phases A and B.
 
 ```
 Phase C pair (lower weight, strictly verified):
@@ -5275,7 +5277,55 @@ The Frontier Translator is a **small, specialized model** trained exclusively fo
 
 The synthesis pipeline in §15.4.3 describes the **corpus generation infrastructure** — the combinatorial generator, the Teacher contextualization step, and the verification pass. Section §15.4.0 describes the **training methodology** that the corpus supports. The two sections are complementary: §15.4.3 answers "how is the corpus built?"; §15.4.0 answers "what is the corpus for, and why is it structured this way?"
 
+Section §15.4.0.7 defines how the pivot translations and the aggregator decide which features a label may carry beyond those the source marks; §15.4.0.3 and §15.4.0.4 Phase C apply it.
+
 Section §15.6 describes the **distillation of production-grade Frontier Translators** from the validated corpus. The distillation strategy in §15.6 is an application of the §15.4.0 methodology at production scale, using BBP-TrC (§15.4.5) as the training corpus.
+
+##### 15.4.0.7 Pivot Attestation and the Aggregator (Normative for Training)
+
+The Inverted Ground Truth anchors the structure of every label. This section decides a second question: which features a label may carry beyond those the source sentence marks. A sentence in one language leaves implicit much that another language forces its speakers to choose: evidentiality in Turkish, the dual in Arabic, clusivity in Indonesian. BBP's FEATURES can hold all of it. The pivot method fills them from those forced choices, never by invention.
+
+**Pivot languages.** Chinese is the **lexical pivot**. A faithful, non-idiomatic Chinese translation fixes the Han identifiers (§5.6) and a skeleton whose sense is coherent in Chinese; Chinese proposes no grammatical feature except the classifier. The other pivots each propose only the features they mark obligatorily:
+
+| Feature | Pivot languages |
+|---------|-----------------|
+| Lexicon (Han identifiers) | Chinese |
+| Classifier | Chinese, Japanese |
+| Register / honorific | Japanese, Korean |
+| Evidentiality | Turkish, Bulgarian |
+| Aspect, mood | Russian, Spanish |
+| Animacy | Russian, Spanish, Basque (-gan) |
+| Natural gender of the referent | Spanish, Arabic, Russian |
+| Dual | Arabic, Slovene |
+| Clusivity | Indonesian, Tamil |
+| Determiner | Spanish, Arabic |
+| Number and definiteness | Basque (absolutive -a / -ak against the bare mugagabe form) |
+| Case | Basque, Hindi, Hungarian |
+
+Basque cross-checks the semantic-role analysis, since the case inventory is Basque-seeded (§4.5); Hindi contributes its ergative -ne, Hungarian its local cases. The Basque allocutive (hitano) is not used: it is in decline and poorly handled by current models. Noun class, person and polarity are not pivot-sourced: they come from the source only.
+
+**Procedure.** For a source sentence S:
+
+1. S is translated into Chinese and into each other pivot language.
+2. Each translation yields its own BBP-IR version of S. Its Han identifiers come from its own wording and may differ from the other versions. It proposes the features its language forces.
+3. An **aggregator** model merges the versions into one BBP-IR:
+   - It aligns the versions on their common core, the concepts and roles they share, and works from that core.
+   - **The source always wins:** a feature S marks is never overridden.
+   - For each proposed feature S does not mark, it judges whether the feature adds a non-negligible nuance that expresses S better, even when the source language has no such feature. A feature proposed by a single pivot may be accepted.
+4. The result is one BBP-IR. Proposals carry no justification and the aggregator keeps no decision log: only the BBP-IR counts. Its quality is measured on the output, by the Axiomatic Validator and by sampling (§15.4.4). Translation is interpretive and not deterministic; the deterministic step is the compilation of BBP-IR to binary.
+
+**Attestation rule (normative).** A label MAY carry a feature that the source does not mark only if at least one pivot translation expresses that feature with the same value. A feature that no pivot expresses MUST stay at its unspecified or unmarked value. The grammatical gender of a word, in the source or in a pivot, never attests natural gender (§2.3).
+
+**Where the method applies.**
+
+- **Phases A and B (synthesis):** label projection, §15.4.0.3.
+- **Phase C and the supplementary analysis pipeline of §15.4.3:** the pivot translations and the aggregator are the cross-verification of the Teacher's analysis, together with the Axiomatic Validator and human sampling.
+
+**Production.** No pivot runs in production. The trained Frontier Translator has learned the attested enrichment and maps any input language directly to BBP-IR; the Validator and the Compiler follow (§15.6.2). *(Informative.)* A future Frontier Translator that emitted BBP binary directly would skip the BBP-IR step but not the Axiomatic Validator: its output would still have to pass it.
+
+**Accepted risk.** A pivot translation can make a forced choice that reflects a model's default rather than the meaning of S. The design accepts this risk, which is bounded by the attestation rule and by the gender rule above, and measures it on output samples.
+
+**Prior art (informative).** The closest precedent is UNL (Universal Networking Language), a UN-backed interlingua of the late 1990s with universal words, semantic relations and attributes such as tense, aspect and number. It largely failed for lack of data: annotation was manual and costly, and no large corpus was ever built. The pivot method addresses exactly that bottleneck, because current models generate the corpus at scale. AMR is a partial analogue that deliberately drops most grammar. Universal Dependencies and UniMorph annotate features with a shared vocabulary, but one language at a time, never enriching a sentence with what another language would mark.
 
 #### 15.4.1 Universal Teacher System Prompt
 
@@ -5391,7 +5441,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 
 **Why this matters for corpus quality.** In the analysis pipeline, every token is produced by LLM inference over ambiguous natural text. In the synthesis pipeline, the token is produced by deterministic lookup against the generator's validity table; LLM inference only produces the natural-language wrapper. The structural signal — case, TAM, argument roles — is never at risk of LLM hallucination. The corpus quality ceiling is determined by the completeness and accuracy of the validity table, not by LLM linguistic analysis reliability.
 
-**Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator + cross-verification step and are tagged with provenance (`origin: analysis`) in the corpus metadata. The validated proportion from the synthesis pipeline serves as the quality anchor.
+**Supplementary analysis pipeline.** For domains where the synthesis pipeline cannot provide sufficient coverage (idiomatic constructions, metaphor, discourse-level phenomena that resist enumeration), the conventional analysis pipeline (NL → Teacher LLM → BBP-IR) is used as a supplement. Supplementary pairs undergo the same Axiomatic Validator step, are cross-verified by the pivot translations and the aggregator (§15.4.0.7), and are tagged with provenance (`origin: analysis`) in the corpus metadata. Synthesis pairs for a language that does not mark every feature of the configuration go through label projection (§15.4.0.3) after Step 3. The validated proportion from the synthesis pipeline serves as the quality anchor.
 
 - [ ] Implement combinatorial pair generator: for each lemma (Han identifier or Class A dictionary entry), enumerate valid feature configurations per grammatical category (verb: system × aspect × voice × mood × tense × person; noun: case × number × determiner × classifier × animacy × noun_class × register).
 - [ ] Implement LLM contextualization batch system. Prompt templates per language per feature configuration. Target: 10 distinct sentence contexts per (lemma, config) pair for frequent lemmas; 3 for rare lemmas.
@@ -8321,6 +8371,7 @@ Normative revision. Writes the author's Frontier Translator design into the spec
 | ID | Change | Section | Description |
 |----|--------|---------|-------------|
 | N-1 | PLACEHOLDER_RESOLVE carries a relative backward distance | §8.4.1, §8.4.2, §8.4.3, §11.5, §13.2.1 B6, §14.1, §15.5.1, App D.3 PH-1 (new), README | NORMATIVE CHANGE (author decision, r43 suspension lifted): PLACEHOLDER still used the pre-BBP-64 design, a "local placeholder ID" in the pronoun's FEATURES, which collided with its case, number and determiner, and an 11-bit Deklinabidea reinterpreted as that ID in PLACEHOLDER_RESOLVE. IDs are removed. The PLACEHOLDER pronoun is a plain PRONOUN with determiner=PLACEHOLDER. PLACEHOLDER_RESOLVE (selector 0x041 in the LEMMA, §11.5) carries in FEATURES bits 29–0 the backward distance d ≥ 2, in logical tokens, to the pronoun it resolves, as REFERENCE and MATH_ERROR do since r43; it still binds the pronoun to the referent immediately before it. The parser keeps the positions of unresolved placeholders instead of an ID table, and a distance that does not land on an unresolved PLACEHOLDER of the same sentence is an error. B6 now requires exactly one PLACEHOLDER_RESOLVE per PLACEHOLDER. BBP-IR: `placeholder_id` is removed and the CONTROL object gains `placeholder_target` (absolute index; the Compiler writes the distance). The distance is embedded by the value path. The §8.4.2 example names its SENT_END selector (B1). The r43 suspension was lifted because the Chinese-pivot design is a training method (§15.4.0.7): in production the source's cataphora still reaches the Frontier Translator. Version bumped to r44. |
+| N-2 | Pivot attestation and the aggregator inside the Inverted Ground Truth | §1.1.1, §15.4.0.3, §15.4.0.4, §15.4.0.6, §15.4.0.7 (new), §15.4.3 | NORMATIVE CHANGE (author design, 2026-12-11): the specification said how a label's structure is anchored (BBP-IR first, NL generated) but not which features a label may carry beyond those the source marks. New §15.4.0.7: Chinese is the lexical pivot (Han identifiers) and proposes only the classifier; the other pivot languages propose the features they mark obligatorily (table); each translation yields its own BBP-IR version, and an aggregator merges them on their common core, the source always winning. Proposals carry no justification and no decision log is kept: quality is measured on the output. Attestation rule: a feature the source does not mark MAY be added only if some pivot expresses it with the same value; grammatical gender never attests natural gender; noun class, person and polarity come from the source only; Basque hitano is not used. Placement, author decision: the pivots work inside §15.4.0 and do not replace the Inverted Ground Truth. In synthesis (Phases A and B) they drive the new label projection of §15.4.0.3; in Phase C and the §15.4.3 supplementary analysis pipeline they replace the "dual Teacher" cross-verification. The method is a training method: no pivot runs in production, where the trained Frontier Translator reads the original (§1.1.1). An informative note covers direct emission of binary, still subject to the Validator, and UNL as prior art. |
 
 ### Changelog (r42 → r43)
 
