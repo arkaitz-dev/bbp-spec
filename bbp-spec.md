@@ -341,7 +341,7 @@ For full sentences, empirical estimates based on English and Spanish corpus anal
 
 For O(N²) dense self-attention over N tokens, a 55% reduction in N yields approximately **~80% reduction in attention cost** for the affected text (0.45² ≈ 0.20). This is the relevant baseline for Core Engine pre-training, where full dense attention is standard. Modern inference-time optimizations (Flash Attention, sliding-window attention, sparse attention) reduce absolute compute differently, but do not eliminate the sequence-length advantage: shorter sequences require proportionally less KV-cache memory, lower prefill latency, and a larger effective context window at fixed memory budget — advantages that hold across all attention variants.
 
-**These figures are estimates pending Phase 1 corpus benchmarking** (§15.9). The Readiness Scorecard includes a mandatory measurement of BPE-to-BBP token ratio across the seven core languages.
+**These figures are estimates pending Phase 1 corpus benchmarking** (§15.9). The Readiness Scorecard includes a mandatory measurement of BPE-to-BBP token ratio across the seven wave-1 core languages (§15.2).
 
 4. **Compositional generalization.** The typed field structure enables productive compositionality (§1.3): novel but well-typed field combinations should be processable without explicit training, as the model learns field semantics independently.
 
@@ -3511,7 +3511,7 @@ The BBP Linguistic Conventions document maintains an advisory phrasal verb inven
 
 #### 12.0.2.3 The Synthetic Model Applied to Analytic Languages
 
-The following worked examples demonstrate preposition elimination across the seven core typological languages.
+The following worked examples demonstrate preposition elimination across the seven wave-1 core languages (§15.2); wave-2 languages get theirs when they enter the corpus.
 
 **Example 1 — English (fully analytic)**
 
@@ -3592,7 +3592,7 @@ Rendered as:
   Latin:    "in mensa" (prepositional + ablative)
 ```
 
-The Renderer consults the vocabulary database for the target-language surface form corresponding to each (case, target_language) pair. The BBP Linguistic Conventions document provides the normative mapping table for all 29 cases × all 7+ core languages.
+The Renderer consults the vocabulary database for the target-language surface form corresponding to each (case, target_language) pair. The BBP Linguistic Conventions document provides the normative mapping table for all 29 cases × every core language (§15.2).
 
 **Implementation note for the vocabulary database:** Each entry in the dictionary that corresponds to a relational preposition or postposition MUST carry a `relation_type` metadata field and, where applicable, a `default_case` field indicating the BBP case that typically absorbs this marker. This enables the Validator to apply C6 deterministically without LLM involvement.
 
@@ -4875,59 +4875,69 @@ The implementation follows a **compiler bootstrapping** strategy: a world-class 
 
 **Validation is non-negotiable.** Every generated BBP-IR instance passes through the Axiomatic Validator (Section 13.2.1) before entering the corpus. Instances that fail CRITICAL axioms are discarded. Instances that trigger MAJOR warnings are flagged for review. Round-trip validation (NL → BBP-IR → binary → BBP-IR → NL) provides an additional semantic fidelity check.
 
-### 15.2 Typological Core — The Seven Languages
+### 15.2 Typological Core — Fifteen Languages in Two Waves
 
-The initial corpus spans seven languages selected to maximize coverage of BBP's feature space. Each language is chosen because it exercises specific BBP features as obligatory, natural grammar — not as theoretical possibilities.
+The corpus spans fifteen languages selected to maximize coverage of BBP's feature space. Each language is chosen because it exercises specific BBP features as obligatory, natural grammar — not as theoretical possibilities. They form the union of the original seven-language core and the pivot languages of §15.4.0.7, and they enter in two waves:
+
+- **Wave 1 (seven languages):** Spanish, Basque, Turkish, Mandarin Chinese, Japanese, Arabic and English. English is not a pivot language, but it stays as the bootstrapping language of Phase A and the largest source of real text. Every gating artefact covers wave 1: CTS Sprint 1 (§15.3.0), the per-language guides of the Teacher prompt (§15.4.1), the worked examples of §12.0.2.3 and the round-trip evaluation of Appendix H.4.
+- **Wave 2 (eight languages):** Korean, Bulgarian, Russian, Slovene, Indonesian, Tamil, Hindi and Hungarian, the pivot languages not already in wave 1. They enter at the Phase 2 scaling step (§15.4) and get their guides and fixtures then; they are not part of the v1.0-final gate. The pivot pipeline already translates every sentence into them, so each pivot translation is the natural-language side of a training pair for its language.
 
 | Language | Primary BBP features exercised | Corpus source candidates |
 |----------|-------------------------------|--------------------------|
 | **Spanish** | NOR/NOR-NORK/NOR-NORI-NORK (ditransitives with *le/lo/se*), subjunctive mood, perfective/imperfective aspect, middle/reflexive voice (*se rompió*), negation scope (*no todos* vs *todos no*), light verbs (*dar un paseo*) | Wikipedia ES, OpenSubtitles, UD AnCora, news corpora |
-| **Basque** | Native ergativity (all four verb paradigms), agglutinative morphology, allocutive/hitano, SOV word order, Basque auxiliary system (the direct inspiration for the Basque Engine) | Wikipedia EU, UD BDT, Euskal Herriko Unibertsitatea corpora, EiTB media |
+| **Basque** | Native ergativity (all four verb paradigms), agglutinative morphology, SOV word order, Basque auxiliary system (the direct inspiration for the Basque Engine) | Wikipedia EU, UD BDT, Euskal Herriko Unibertsitatea corpora, EiTB media |
 | **Turkish** | Obligatory evidentiality (*-mış* vs *-dı*), rich agglutination, causative/passive/middle voice chains, aorist habitual aspect, SOV order | Wikipedia TR, UD BOUN, OpenSubtitles TR, TDD corpora |
 | **Mandarin Chinese** | Tenseless encoding (tense always PRESENT), aspect as primary verbal axis, fine aspect particles (了/过/着/起来 → ASPECT_FINE), serial verb constructions, classifier system, topic-comment tendencies | Wikipedia ZH, UD Chinese-GSD, OpenSubtitles ZH, news corpora |
 | **Japanese** | Topic-comment (は → TOPICAL), explicit case particles (が/を/に → ABS-ERG/ABS/DAT), honorific register levels, causative-passive compounds, SOV order | Wikipedia JA, UD GSD, OpenSubtitles JA, NHK corpora |
 | **Arabic** | Obligatory dual number, perfective/imperfective as primary verbal axis, triconsonantal root system (root-to-identifier mapping by the Frontier Translator, §12.5), VSO/SVO flexibility, broken plural patterns | Wikipedia AR, UD PADT, OpenSubtitles AR, Al Jazeera corpora |
 | **English** | Baseline nominative-accusative → ergative mapping validation, passive voice frequency, phrasal verbs, complex noun phrases, relative clause nesting, the world's largest available corpus for volume | Wikipedia EN, UD EWT, OpenSubtitles EN, BNC, news corpora |
+| **Korean** *(wave 2)* | Topic marking (은/는 → TOPICAL), speech levels and honorifics (register), case particles, dative subjects, suffixal causative and passive, light verb 하다, SOV order | Wikipedia KO, UD Korean-Kaist and GSD, OpenSubtitles KO, news corpora |
+| **Bulgarian** *(wave 2)* | Renarrative evidentiality (EVIDENTIAL), aorist/imperfect crossed with perfective/imperfective aspect, postposed definite article (determiner), clitic doubling, vocative forms | Wikipedia BG, UD BTB, OpenSubtitles BG, news corpora |
+| **Russian** *(wave 2)* | Perfective/imperfective pairs and aspectual prefixes (ASPECT_FINE), six-case declension, animacy in the accusative, natural gender of referents, reflexive -ся | Wikipedia RU, UD SynTagRus, OpenSubtitles RU, news corpora |
+| **Slovene** *(wave 2)* | Productive dual number in nouns, pronouns and verbs, perfective/imperfective aspect, six-case declension, reflexive *se* | Wikipedia SL, UD SSJ, OpenSubtitles SL, news corpora |
+| **Indonesian** *(wave 2)* | Inclusive/exclusive "we" (*kita*/*kami* → clusivity), voice affixes (*meN-*/*di-*), applicative and causative *-kan*/*-i*, aspect particles (*sudah*, *sedang*, *akan*), no tense | Wikipedia ID, UD Indonesian-GSD, OpenSubtitles ID, news corpora |
+| **Tamil** *(wave 2)* | Inclusive/exclusive "we" (நாம்/நாங்கள் → clusivity), dative subjects, rich case suffixes, causative -வி, compound verbs with aspectual auxiliaries, honorific pronoun levels, SOV order | Wikipedia TA, UD TTB, OpenSubtitles TA, news corpora |
+| **Hindi** *(wave 2)* | Split ergativity (-ने in perfective transitives), dative subjects (मुझे), conjunct verbs with करना/होना (light verbs), compound verbs, causatives, honorific pronoun levels | Wikipedia HI, UD HDTB, OpenSubtitles HI, news corpora |
+| **Hungarian** *(wave 2)* | Local case system (ILL, ELA, SUP, SUB, DEL, ADE as obligatory suffixes), essive-formal and translative, potential -hat/-het, definite vs indefinite conjugation, aspectual preverbs | Wikipedia HU, UD Szeged, OpenSubtitles HU, news corpora |
 
 **Feature coverage matrix:**
 
 ```
-Feature                  ES  EU  TR  ZH  JA  AR  EN
-─────────────────────────────────────────────────────
-NOR (intransitive)       ✓   ✓   ✓   ✓   ✓   ✓   ✓
-NOR-NORK (transitive)    ✓   ✓   ✓   ✓   ✓   ✓   ✓
-NOR-NORI (intr+dat)      ✓   ✓   ✓   ~   ✓   ✓   ✓
-NOR-NORI-NORK (ditrans)  ✓   ✓   ✓   ~   ✓   ✓   ✓
-Subjunctive              ✓   ✓   ~   —   —   ✓   ~
-Potential mood           ~   ✓   ✓   ~   ✓   —   ✓
-Imperative               ✓   ✓   ✓   ✓   ✓   ✓   ✓
-Perfective/Imperfective  ✓   ✓   ✓   ✓   ✓   ✓   ✓
-ASPECT_FINE              ~   ~   ✓   ✓   ✓   ~   ~
-EVIDENTIAL               —   —   ✓   —   —   —   —
-TOPICAL case             —   —   ~   ~   ✓   —   —
-DUAL number              —   —   —   —   —   ✓   —
-Middle/Reflexive voice   ✓   ✓   ✓   —   ~   ✓   —
-Causative voice          ~   ✓   ✓   ~   ✓   —   —
-Passive voice            ✓   ✓   ✓   ✓   ✓   ✓   ✓
-Light verbs              ✓   ✓   ✓   ✓   ✓   —   ✓
-Serial verb constr.      —   —   —   ✓   ~   —   —
-Nominative→Ergative map  ✓   —   ✓   ✓   ✓   ✓   ✓
-LITERAL blocks (names)   ✓   ✓   ✓   ✓   ✓   ✓   ✓
-ILL / ELA / SUP / SUB    —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-DEL / ADE                —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-VOC                      ~   —   ~   —   —   ✓   ~
-ESS / TRANS              —   —   —   —   —   —   —   (Phase 1.5 add: Finnish)
-SEM                      ~   ✓   ✓   ~   ~   ~   ~
-ABE                      —   ✓   —   —   —   —   —   (Basque: gabe postposition)
-
+Feature                  ES  EU  TR  ZH  JA  AR  EN  KO  BG  RU  SL  ID  TA  HI  HU
+───────────────────────────────────────────────────────────────────────────────────
+NOR (intransitive)       ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+NOR-NORK (transitive)    ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+NOR-NORI (intr+dat)      ✓   ✓   ✓   ~   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~   ✓   ✓   ✓
+NOR-NORI-NORK (ditrans)  ✓   ✓   ✓   ~   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+Subjunctive              ✓   ✓   ~   —   —   ✓   ~   —   ~   ~   ~   —   —   ✓   ✓
+Potential mood           ~   ✓   ✓   ~   ✓   —   ✓   ✓   ~   ~   ~   ~   ✓   ~   ✓
+Imperative               ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+Perfective/Imperfective  ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~   ✓   ✓   ~
+ASPECT_FINE              ~   ~   ✓   ✓   ✓   ~   ~   ~   ✓   ✓   ✓   ~   ~   ~   ~
+EVIDENTIAL               —   —   ✓   —   —   —   —   ~   ✓   —   —   —   ~   —   —
+TOPICAL case             —   —   ~   ~   ✓   —   —   ✓   —   —   —   ~   —   —   ~
+DUAL number              —   —   —   —   —   ✓   —   —   —   —   ✓   —   —   —   —
+Middle/Reflexive voice   ✓   ✓   ✓   —   ~   ✓   —   ~   ✓   ✓   ✓   ~   ~   ~   ✓
+Causative voice          ~   ✓   ✓   ~   ✓   —   —   ✓   ~   ~   ~   ✓   ✓   ✓   ✓
+Passive voice            ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ~
+Light verbs              ✓   ✓   ✓   ✓   ✓   —   ✓   ✓   ~   ~   ~   ~   ✓   ✓   ~
+Serial verb constr.      —   —   —   ✓   ~   —   —   ~   —   —   —   ~   ~   ~   —
+Nominative→Ergative map  ✓   —   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+LITERAL blocks (names)   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+ILL / ELA / SUP / SUB    —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+DEL / ADE                —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+VOC                      ~   —   ~   —   —   ✓   ~   ✓   ✓   ~   —   —   ✓   ✓   —
+ESS / TRANS              —   —   —   —   —   —   —   —   —   —   —   —   —   —   ✓
+SEM                      ~   ✓   ✓   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~   ~
+ABE                      —   ✓   —   —   —   —   —   —   —   —   —   —   —   —   ~   (Basque: gabe postposition)
 ✓ = obligatory/natural  ~ = possible/marginal  — = absent
 
-Note: Phase 1.5 SHOULD add Finnish as an 8th typological core language to provide
-obligatory coverage of Finno-Ugric case features (ILL, ELA, SUP, SUB, DEL, ADE,
-ESS, TRANS, ABE). Finnish exercises 9 of the 11 new cases as obligatory morphology.
+Note: Hungarian (wave 2) provides obligatory coverage of ILL, ELA, SUP, SUB, DEL, ADE,
+ESS and TRANS, and Basque covers ABE, so Finnish is no longer needed for coverage.
+It MAY be added later as a second Finno-Ugric witness.
 ```
 
-No single language covers every feature. The seven together cover all defined BBP features with at least one language where the feature is obligatory natural grammar.
+No single language covers every feature. The fifteen together cover all defined BBP features with at least one language where the feature is obligatory natural grammar.
 
 ### 15.3 Phase 1 — Protocol Foundation (Months 1-3)
 
@@ -4935,7 +4945,7 @@ No single language covers every feature. The seven together cover all defined BB
 
 #### 15.3.0 Conformance Test Suite — Minimum Feature Coverage
 
-Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 11 features for all 7 typological core languages (Section 15.2). Each feature MUST have a minimum of 2 test cases per language.
+Before declaring v1.0-final, the Conformance Test Suite (CTS) MUST contain fixtures covering the following 11 features for the 7 wave-1 typological core languages (Section 15.2). Wave-2 languages get fixtures when they enter the corpus; they are not part of the v1.0-final gate. Each feature MUST have a minimum of 2 test cases per language.
 
 | # | Feature | Key sections | Minimum per language | Languages where obligatory |
 |---|---------|-------------|---------------------|---------------------------|
@@ -5085,14 +5095,14 @@ Before committing to a multilingual corpus, the pipeline MUST be validated end-t
 
 ### 15.4 Phase 2 — Universal Teacher and Corpus Generation (Months 3-8)
 
-**Objective:** A high-quality, typologically diverse BBP corpus spanning seven languages, generated by a world-class Universal Teacher LLM, validated by the Axiomatic Validator, and verified by round-trip testing.
+**Objective:** A high-quality, typologically diverse BBP corpus spanning the fifteen core languages in two waves (§15.2), generated by a world-class Universal Teacher LLM, validated by the Axiomatic Validator, and verified by round-trip testing.
 
 **Narrowing funnel approach.** Instead of generating 100K sentences × 7 languages simultaneously, Phase 2 adopts a depth-first strategy that produces validated intermediate results at each stage:
 
 - **Month 3-4:** 10K sentences in Spanish, fully validated (Gold + Silver). This is the proof of concept. A 10K Spanish corpus that passes all axioms is more valuable than a 700K 7-language corpus with systematic errors.
 - **Month 5-6:** Add Turkish (evidentiality stress test) and Japanese (topic-comment + case particles). 10K sentences each.
 - **Month 7-8:** Scale to remaining languages (Basque, Mandarin, Arabic, English), 10K sentences each.
-- **Month 9-12:** Scale corpus to 100K/language as toolchain matures and automation improves.
+- **Month 9-12:** Scale corpus to 100K/language as toolchain matures and automation improves. The eight wave-2 languages (§15.2) enter here, 10K sentences each to start; the pivot pipeline (§15.4.0.7) already produces translations into all of them.
 
 Each phase produces a **publishable intermediate milestone:**
 
@@ -5203,7 +5213,7 @@ The Frontier Translator is trained in three phases of increasing complexity. Eac
 
 The generator produces individual UAT and UET tokens — single-token BBP-IR structures representing the minimal semantic unit. The Teacher generates a short phrase or sentence fragment that expresses that single token.
 
-**Language sequencing.** Phase A begins with English and Spanish as the bootstrapping languages: both are morphologically simpler than Turkish, Japanese, or Arabic at the case/evidentiality level, both have large high-quality corpora, and both allow the earliest possible human validation (§15.4.4). The combinatorial generator for Phase A targets only the simplest configurations: base case/number/determiner values, no evidentiality, no extended voice, no classifier. The goal is to give the Frontier Translator a near-error-free foundation before introducing morphologically complex languages and constructions. Additional languages are introduced progressively as Phase A validation metrics stabilize: Turkish and Japanese enter in mid-Phase A, specifically to cover their obligatory features (evidentiality for Turkish, particle-to-case mapping for Japanese) at the token level; Arabic and Mandarin enter in Phase B, where multi-token propositions provide sufficient structural context for their aspect and agreement systems.
+**Language sequencing.** Phase A begins with English and Spanish as the bootstrapping languages: both are morphologically simpler than Turkish, Japanese, or Arabic at the case/evidentiality level, both have large high-quality corpora, and both allow the earliest possible human validation (§15.4.4). The combinatorial generator for Phase A targets only the simplest configurations: base case/number/determiner values, no evidentiality, no extended voice, no classifier. The goal is to give the Frontier Translator a near-error-free foundation before introducing morphologically complex languages and constructions. Additional languages are introduced progressively as Phase A validation metrics stabilize: Turkish and Japanese enter in mid-Phase A, specifically to cover their obligatory features (evidentiality for Turkish, particle-to-case mapping for Japanese) at the token level; Arabic and Mandarin enter in Phase B, where multi-token propositions provide sufficient structural context for their aspect and agreement systems. The wave-2 languages (§15.2) enter once Phase B has stabilized for wave 1, starting again at the token level.
 
 ```
 BBP-IR (ground truth):
@@ -5329,7 +5339,7 @@ Basque cross-checks the semantic-role analysis, since the case inventory is Basq
 
 #### 15.4.1 Universal Teacher System Prompt
 
-The Universal Teacher is a world-class LLM (Claude or equivalent) operating with a comprehensive system prompt that serves as the single, authoritative interpreter of the BBP specification across all seven languages. The system prompt is the most critical engineering artifact in the entire project: every error or ambiguity in the prompt propagates systematically across the entire corpus.
+The Universal Teacher is a world-class LLM (Claude or equivalent) operating with a comprehensive system prompt that serves as the single, authoritative interpreter of the BBP specification across every core language (§15.2). The system prompt is the most critical engineering artifact in the entire project: every error or ambiguity in the prompt propagates systematically across the entire corpus.
 
 - [ ] Design Universal Teacher system prompt. MUST include:
   - Complete BBP specification (Sections 1-14, or a condensed authoritative reference).
@@ -5352,7 +5362,7 @@ The Universal Teacher is a world-class LLM (Claude or equivalent) operating with
   - [ ] Full preposition/particle elimination rules (§12.0.2), including:
     - Complete preposition-to-case mapping table (§12.0.2.1).
     - List of prepositions that ARE emitted as tokens (§12.0.2.2, categories A–E).
-    - Worked examples for all 7 core languages demonstrating elimination (§12.0.2.3).
+    - Worked examples for the 7 wave-1 core languages demonstrating elimination (§12.0.2.3).
     - Rules for ambiguous markers (Finnish -lla/-llä, Japanese に, Spanish de/para).
     - English phrasal verb decomposition procedure.
 - [ ] Validate prompt on 50 manually selected test sentences per language (350 total). Sentences MUST cover every feature marked ✓ in the coverage matrix (Section 15.2).
@@ -5455,7 +5465,7 @@ BBP's 32+32 token architecture (LEMMA / FEATURES) enables a fundamentally differ
 
 #### 15.4.4 Quality Assurance
 
-- [ ] **Human validation (Spanish, Basque):** Author manually reviews 500 randomly sampled instances per language. Records systematic error patterns. Feeds corrections back into system prompt. This is the ground truth calibration — the only point where human linguistic judgment directly validates the Teacher's output.
+- [ ] **Human validation (Spanish, Basque):** Author manually reviews 500 randomly sampled instances per language. Records systematic error patterns. Feeds corrections back into system prompt. This is the ground truth calibration — the only point where human linguistic judgment directly validates the Teacher's output. For the other thirteen core languages (§15.2), quality rests on the Axiomatic Validator, the pivot cross-verification of §15.4.0.7 and sampled review.
 - [ ] **Cross-validation with UD treebanks:** For sentences sourced from Universal Dependencies, compare Teacher's case assignments against UD dependency labels. Ergative/absolutive assignments should be consistent with UD's agent/patient analysis. Systematic disagreements reveal Teacher bias.
 - [ ] **Adversarial review:** Author designs 100 "trap" sentences per language — sentences with known ambiguities, scope interactions, or cross-linguistic pitfalls. Verifies Teacher handles them correctly. Examples:
   - Spanish: "No todos los estudiantes aprobaron" (negation scope).
@@ -5828,8 +5838,9 @@ Volume is a consequence of quality, not a target in itself. A corpus that reache
 |-------|-----------|------------|--------------|-----------|
 | Phase 2 — corpus generation | ES, EN | < 3% | < 8% | Phase 3 entry |
 | Phase 2 — corpus generation | EU, TR, JA, ZH, AR | < 5% | < 12% | Phase 3 entry |
-| Phase 3 — Core Engine pre-training | All 7 | < 2% | < 5% | Core Engine quality floor |
-| Phase 4 — Frontier distillation | All 7 | < 3% | < 8% | Production release |
+| Phase 2 — wave-2 corpus generation | KO, BG, RU, SL, ID, TA, HI, HU | < 5% | < 12% | Production release of each wave-2 language |
+| Phase 3 — Core Engine pre-training | Wave 1 (all 7) | < 2% | < 5% | Core Engine quality floor |
+| Phase 4 — Frontier distillation | Each language released | < 3% | < 8% | Production release of that language |
 
 ### 15.9 BBP Readiness Scorecard
 
@@ -8252,7 +8263,7 @@ No hard thresholds — the value proposition of BBP-AST is navigability, not com
 
 ### H.4 Round-Trip Semantic Fidelity
 
-**Methodology:** Process 350 sentences (50 per language × 7 languages) through the full pipeline: NL → Teacher → BBP-IR → Validator → Compiler → Binary → Decoder → BBP-IR → Renderer → NL. Human evaluators score semantic equivalence on a 1–5 scale.
+**Methodology:** Process 350 sentences (50 per language × the 7 wave-1 languages, §15.2) through the full pipeline: NL → Teacher → BBP-IR → Validator → Compiler → Binary → Decoder → BBP-IR → Renderer → NL. Human evaluators score semantic equivalence on a 1–5 scale.
 
 **Metrics:**
 
@@ -8366,6 +8377,7 @@ Normative revision. Writes the author's Frontier Translator design into the spec
 | N-1 | PLACEHOLDER_RESOLVE carries a relative backward distance | §8.4.1, §8.4.2, §8.4.3, §11.5, §13.2.1 B6, §14.1, §15.5.1, App D.3 PH-1 (new), README | NORMATIVE CHANGE (author decision, r43 suspension lifted): PLACEHOLDER still used the pre-BBP-64 design, a "local placeholder ID" in the pronoun's FEATURES, which collided with its case, number and determiner, and an 11-bit Deklinabidea reinterpreted as that ID in PLACEHOLDER_RESOLVE. IDs are removed. The PLACEHOLDER pronoun is a plain PRONOUN with determiner=PLACEHOLDER. PLACEHOLDER_RESOLVE (selector 0x041 in the LEMMA, §11.5) carries in FEATURES bits 29–0 the backward distance d ≥ 2, in logical tokens, to the pronoun it resolves, as REFERENCE and MATH_ERROR do since r43; it still binds the pronoun to the referent immediately before it. The parser keeps the positions of unresolved placeholders instead of an ID table, and a distance that does not land on an unresolved PLACEHOLDER of the same sentence is an error. B6 now requires exactly one PLACEHOLDER_RESOLVE per PLACEHOLDER. BBP-IR: `placeholder_id` is removed and the CONTROL object gains `placeholder_target` (absolute index; the Compiler writes the distance). The distance is embedded by the value path. The §8.4.2 example names its SENT_END selector (B1). The r43 suspension was lifted because the Chinese-pivot design is a training method (§15.4.0.7): in production the source's cataphora still reaches the Frontier Translator. Version bumped to r44. |
 | N-2 | Pivot attestation and the aggregator inside the Inverted Ground Truth | §1.1.1, §15.4.0.3, §15.4.0.4, §15.4.0.6, §15.4.0.7 (new), §15.4.3 | NORMATIVE CHANGE (author design, 2026-12-11): the specification said how a label's structure is anchored (BBP-IR first, NL generated) but not which features a label may carry beyond those the source marks. New §15.4.0.7: Chinese is the lexical pivot (Han identifiers) and proposes only the classifier; the other pivot languages propose the features they mark obligatorily (table); each translation yields its own BBP-IR version, and an aggregator merges them on their common core, the source always winning. Proposals carry no justification and no decision log is kept: quality is measured on the output. Attestation rule: a feature the source does not mark MAY be added only if some pivot expresses it with the same value; grammatical gender never attests natural gender; noun class, person and polarity come from the source only; Basque hitano is not used. Placement, author decision: the pivots work inside §15.4.0 and do not replace the Inverted Ground Truth. In synthesis (Phases A and B) they drive the new label projection of §15.4.0.3; in Phase C and the §15.4.3 supplementary analysis pipeline they replace the "dual Teacher" cross-verification. The method is a training method: no pivot runs in production, where the trained Frontier Translator reads the original (§1.1.1). An informative note covers direct emission of binary, still subject to the Validator, and UNL as prior art. |
 | N-3 | One multilingual Frontier Translator | §1.2, §15.4.0.3, §15.4.0.5, §15.5 (distilled-specialists paragraph), §15.6.1, §15.6.2, README | ARCHITECTURE CHANGE (author decision, 2026-12-11): the Frontier Translators were planned as small models per language or per language family (Spanish, Basque, English, Turkish; then a CJK and a Semitic translator), 1B-7B parameters each. They become one multilingual model, specialized by task and not by language, so that the attested enrichment learned from every pivot language (§15.4.0.7) is shared across all input languages. The "1B-7B per language" target is withdrawn without a replacement figure: the size is set by the per-language error-rate targets of §15.8, and the argument that a task-specialized model beats a much larger general-purpose one is kept. §15.6.1 distils that one model in the order of the waves of §15.2 and trains it on all of BBP-TrC; evaluation stays per language. |
+| N-4 | Typological core of fifteen languages in two waves | §1.8, §12.0.2.3, §12.0.2.4, §15.2, §15.3.0, §15.4, §15.4.0.4, §15.4.1, §15.4.4, §15.8, App H.4 | NORMATIVE CHANGE (author decision, 2026-12-11): the core grows from seven languages to the union of that core and the pivot languages of §15.4.0.7. Wave 1 is the original seven (ES, EU, TR, ZH, JA, AR, EN; English stays as the Phase A bootstrapping language although it is not a pivot). Wave 2 adds KO, BG, RU, SL, ID, TA, HI, HU at the Phase 2 scaling step. The staging is kept: every gating artefact (CTS Sprint 1 and the v1.0-final gate, the Teacher's per-language guides, the §12.0.2.3 worked examples, the H.4 round-trip evaluation, the §1.8 token-ratio benchmark) stays on wave 1, and wave-2 languages get theirs when they enter. §15.2 gains eight table rows and eight matrix columns; the claim that the core covers every feature was re-checked over the new matrix. Hungarian covers ILL, ELA, SUP, SUB, DEL, ADE, ESS and TRANS, so the Phase 1.5 "SHOULD add Finnish" note becomes a MAY. The Basque row drops the allocutive (hitano), which the author excludes as in disuse. §15.8 gains a wave-2 row reusing the existing non-bootstrap targets (< 5% / < 12%), and Phases 3 and 4 name wave 1 and per-language release. §15.4.4 notes that only Spanish and Basque have direct human validation. |
 
 ### Changelog (r42 → r43)
 
