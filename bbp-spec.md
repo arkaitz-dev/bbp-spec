@@ -654,7 +654,7 @@ Members: all `NAME_*` (0o30–0o35); all `SCI_*` except `LIVING_ENTITY` (0o40–
 
 **Class B — Self-descriptive meta-types.** The LEMMA bits below the meta-type field are a structured descriptor whose meaning is defined entirely by the bit layout specified per meta-type. The Compiler MUST NOT create dictionary entries for these types; the parser interprets LEMMA bits directly without any dictionary lookup.
 
-Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (the CONTROL SYNC sentinel of §11.2 is a defined layout). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
+Members: `NUM_NATURAL` (0o10), `NUM_INTEGER` (0o11), `NUM_REAL` (0o12), `NUM_COMPLEX` (0o13), `NUM_FRACTION` (0o14), `NUM_ORDINAL` (0o15), `NUM_CARDINAL` (0o16), `NUM_BLOCK` (0o17), `MATH_VARIABLE` (0o21), `MATH_EXPRESSION` (0o23), `TYPE_EXPR` (0o26), `LIVING_ENTITY` (0o46), `DISAMBIGUATION` (0o60), `REFERENCE` (0o61), `CONDITIONAL` (0o62), `EVIDENTIAL` (0o65), `CONTROL` (0o66), `PRESUPPOSITION` (0o67), all Group 7 meta-types (0o70–0o76), and `UNKNOWN` (0o77). Where a member's defining section specifies no LEMMA layout below the meta-type field, those bits are reserved and MUST be 0 (CONTROL defines one: its LEMMA concept_id is the function selector of §11.5). `NUM_ORDINAL` and `NUM_CARDINAL` use the `NUM_NATURAL` layout of §10.1. For `UNKNOWN`, the LEMMA bits below the meta-type field MUST NOT be interpreted.
 
 **Class C — Enumerated meta-types.** The `concept_id` field (or `verb_id`) is an index into a table frozen in this specification, or into a frozen external standard that the specification names and bounds (Unicode, §5.6). The Compiler MUST NOT create entries; the parser resolves meaning by lookup in that table. Tables are append-only: an assigned ID is never reused or renumbered, ID 0 is invalid (except on a TYPE_PARAM type variable, whose LITERAL opening and END tokens carry concept_id 0, §5.5.9), and an ID not assigned in the stream's specification version is a CRITICAL error (for the lexical identifiers of §5.6, "assigned" means inside the Valid Han List or decoding to ranks within the usable ranks of its field, §5.6.2). Class C differs from Class A (no growing dictionary, no Compiler entry creation) and from Class B (the meaning is in a table, not in a bit layout).
 
@@ -751,7 +751,7 @@ Result: lower implementation complexity, higher expressiveness, and fewer “esc
 
 > **Status: INFORMATIVE.** BBP-Lite and BBP-Full are NOT profiles of the wire protocol. The protocol has a single format: 64-bit tokens, deterministic bit layout, full conformance. The distinction between "full" and "lite" encodings is a property of the **encoder**, not of the protocol. A Frontier Translator performing NL→BBP conversion may produce richer or sparser FEATURES population depending on source language expressiveness and translation confidence; a deterministic parser receiving structured input (sensor events, typed API calls, ASTs) will always produce fully specified tokens. In both cases, the resulting binary stream is valid BBP-64. Receivers MUST NOT treat partially-populated FEATURES fields as a distinct protocol variant — they are simply tokens with some fields set to their default (zero) value.
 
-The degradation chain based on FEATURES payload field scarcity is no longer necessary with the 64-bit layout. Encoders SHOULD populate all FEATURES fields for which the source information is available. Fields with no available source information MUST be set to zero (their default/unspecified value).
+The degradation chain based on the scarcity of the pre-BBP-64 32-bit payload is no longer necessary with the 64-bit layout. Encoders SHOULD populate all FEATURES fields for which the source information is available. Fields with no available source information MUST be set to zero (their default/unspecified value).
 
 The `PROFILE` mechanism previously defined in this section is removed. The `PROFILE` sub-type of CONTROL tokens (§11.5) MAY be retained for provenance tagging (identifying which encoder produced a stream), but MUST NOT be used to declare a subset of the protocol as applicable. All receivers MUST be able to process all valid BBP-64 tokens regardless of encoder provenance.
 
@@ -1281,7 +1281,7 @@ Sub-type = language *class*; FEATURES = specific language ID from the **BBP Lang
 | 51 | 0o63 | TEMPORAL | Before/after/during/while; also fine aspect (Section 6.7.3) |
 | 52 | 0o64 | MODAL | Possibly/necessarily/probably |
 | 53 | 0o65 | EVIDENTIAL | Evidentiality marker (§3.8) |
-| 54 | 0o66 | CONTROL | Stream structure and metadata (see Section 11.5) |
+| 54 | 0o66 | CONTROL | Stream structure and metadata (LEMMA concept_id = function selector; FEATURES = flow + payload; see Section 11.5) |
 | 55 | 0o67 | PRESUPPOSITION | Background proposition assumed true; typed by projection behavior (see §6.8) |
 
 #### Group 7 (0o7x) — Meta-Cognition & Reasoning
@@ -2487,13 +2487,13 @@ MATH_EXPRESSION START token FEATURES:
 #### 10.3.2 MATH_ERROR token
 
 ```
-meta-type: CONTROL (0o66)
+meta-type: CONTROL (0o66), selector MATH_ERROR (0x055, §11.5)
 flow: UNIT
 FEATURES encoding:
   bits 31-30 : flow (UNIT, §4.3)
   bits 29-26 : error code (4b)
-  bits 25-16 : reserved (0)
-  bits 15-0  : REFERENCE backpointer to the originating MATH_EXPRESSION token
+  bits 25-0  : backward distance d ≥ 1 to the originating MATH_EXPRESSION
+               START token (§2.6)
 
 Error codes:
   0x0 = DIVISION_BY_ZERO
@@ -2533,7 +2533,7 @@ J2: A MATH_EXPRESSION with EXECUTABLE=0 MAY be followed by a numeric token
     decode log and SHOULD NOT be treated as guaranteed correct.
     SEVERITY: informative
 
-J3: A MATH_ERROR token MUST contain a valid REFERENCE backpointer to a
+J3: A MATH_ERROR token's backward distance MUST resolve to a
     MATH_EXPRESSION START token.
     SEVERITY: CRITICAL (error)
 
@@ -2709,9 +2709,9 @@ This model guarantees that downstream consumers (other agents, Renderers, reason
 Use CONTROL UET (0o66) to mark boundaries:
 
 ```
-[CONTROL, FEATURES=SENTENCE_END, flow=UNIT]     → Period / end of sentence
-[CONTROL, FEATURES=QUESTION, flow=UNIT]          → Question mark
-[CONTROL, FEATURES=EXCLAMATION, flow=UNIT]       → Exclamation mark
+[CONTROL, SENTENCE_END, flow=UNIT]     → Period / end of sentence
+[CONTROL, QUESTION, flow=UNIT]          → Question mark
+[CONTROL, EXCLAMATION, flow=UNIT]       → Exclamation mark
 ```
 
 ### 11.2 Synchronization
@@ -2719,8 +2719,8 @@ Use CONTROL UET (0o66) to mark boundaries:
 To enable error recovery in corrupted or streaming contexts, a **SYNC token** is defined:
 
 ```
-SYNC = Entity Token with meta_type=CONTROL (0o66), concept_id=0x1FFFFFF (all ones),
-       flow=LITERAL (0b11), all grammar fields at maximum value (all ones)
+SYNC = Entity Token with meta_type=CONTROL (0o66), selector=0x1FFFFFF (all ones),
+       flow=LITERAL (0b11), payload all ones
 ```
 
 **Computed value (64-bit token = LEMMA + FEATURES):**
@@ -2729,27 +2729,20 @@ SYNC = Entity Token with meta_type=CONTROL (0o66), concept_id=0x1FFFFFF (all one
 LEMMA:
   bit  31     = 0         (Entity discriminator)
   bits 30–25  = 110110    (meta_type=CONTROL=54=0o66)
-  bits 24– 0  = 1…1       (concept_id=0x1FFFFFF, all ones)
+  bits 24– 0  = 1…1       (selector=0x1FFFFFF, all ones: SYNC, §11.5)
   → LEMMA = 0_110110_1111111111111111111111111
            = 0x6DFFFFFF
 
 FEATURES:
-  bits 31–30  = 11        (flow=LITERAL — not a valid CONTROL operational flow)
-  bits 29–25  = 11111     (case=0x1F, reserved)
-  bits 24–22  = 111       (number=0x7, reserved/DISTRIBUTIVE)
-  bits 21–18  = 1111      (determiner=0xF, reserved)
-  bits 17–14  = 1111      (classifier=0xF, CLF_OTHER_LITERAL sentinel)
-  bits 13–12  = 11        (animacy=0x3, DIVINE)
-  bits 11– 8  = 1111      (noun_class=0xF, NC_ANIMATE_AGREE sentinel)
-  bits  7– 2  = 111111    (register=0x3F)
-  bits  1– 0  = 11        (reserved, all ones)
+  bits 31–30  = 11        (flow=LITERAL)
+  bits 29– 0  = 1…1       (payload, all ones)
   → FEATURES = 0xFFFFFFFF
 
 Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
 ```
 
 **Properties:**
-- Unique bit pattern: the combination of LITERAL flow on a CONTROL token with all grammar fields at maximum is not a valid encoding for any operational token. No conformant stream can produce this 64-bit value by accident.
+- Unique bit pattern: selector 0x1FFFFFF belongs to SYNC alone (§11.5), and SYNC's FEATURES are fixed at all ones. No other conformant token has this LEMMA, so no conformant stream can produce this 64-bit value by accident.
 - Parsers encountering a parse error scan forward for the SYNC pattern `0x6DFFFFFF_FFFFFFFF` and resume parsing at the next token boundary.
 - Encoders SHOULD emit SYNC tokens at regular intervals (e.g., every 256 tokens) in long streams.
 
@@ -2757,8 +2750,8 @@ Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
 
 ```
 [CONTROL, DOC_START, flow=START]
-  [CONTROL, PROFILE, flow=UNIT, deklinabidea=0x000]        → encoder provenance tag (0x000 = Teacher LLM; 0x001 = deterministic parser)
-  [CONTROL, ONTOLOGY_VERSION, flow=UNIT, FEATURES=0x100]    → ontology v1.0
+  [CONTROL, PROFILE, flow=UNIT, payload=0x000]             → encoder provenance tag (0x000 = Teacher LLM; 0x001 = deterministic parser)
+  [CONTROL, ONTOLOGY_VERSION, flow=UNIT, payload=0x100]     → ontology v1.0
   [STATE_CHECKPOINT, depth=0]                               → initial checkpoint (Seekable only)
   [CONTROL, PARA_START, flow=START]
     [CONTROL, SENT_START, flow=START]
@@ -2774,11 +2767,11 @@ Wire representation: [0x6DFFFFFF][0xFFFFFFFF]
 
 #### ONTOLOGY_VERSION Payload Encoding
 
-The FEATURES payload field of the ONTOLOGY_VERSION CONTROL token encodes a semantic version number:
+The payload of the ONTOLOGY_VERSION CONTROL token (FEATURES bits 11–0, §11.5) encodes a semantic version number:
 
 ```
 ┌─────────────────────────────────────────────┐
-│     ONTOLOGY_VERSION Payload (12 bits)       │
+│  ONTOLOGY_VERSION Payload (FEATURES 11–0)    │
 ├──────────────────┬──────────────────────────┤
 │  Bits 8–11 (4b)  │  Bits 0–7 (8b)           │
 │  Major version   │  Minor version            │
@@ -2786,9 +2779,9 @@ The FEATURES payload field of the ONTOLOGY_VERSION CONTROL token encodes a seman
 └──────────────────┴──────────────────────────┘
 ```
 
-**Initial version:** BBP v1.0-draft-r15 uses ontology version **1.0** (major=1, minor=0), encoded as FEATURES = `0x100`. Dictionary releases also carry a `YYYY-QN` label; the mapping between label and `major.minor` is published in each release (§13.6.1, invariant 4) and only `major.minor` is encoded.
+**Initial version:** BBP v1.0-draft-r15 uses ontology version **1.0** (major=1, minor=0), encoded as payload `0x100` (FEATURES = 0x00000100 with flow=UNIT). Dictionary releases also carry a `YYYY-QN` label; the mapping between label and `major.minor` is published in each release (§13.6.1, invariant 4) and only `major.minor` is encoded.
 
-**Deklinabidea:** The declension fields of the ONTOLOGY_VERSION CONTROL token (case, number, determiner) SHOULD be all zeros. Decoders MUST ignore these fields for ONTOLOGY_VERSION tokens. Reserved for future use (e.g., patch level encoding).
+**Unused bits:** FEATURES bits 29–12 of the ONTOLOGY_VERSION token MUST be 0. They are reserved for future use (e.g., a patch level).
 
 #### Migration Tables (External Artifact)
 
@@ -2816,11 +2809,11 @@ Ontology version transitions that change ID assignments MUST be accompanied by a
 
 **Distribution:** Migration tables MUST be versioned and published alongside specification releases. The recommended distribution mechanism is a `migrations/` directory in the BBP specification repository, with one file per version transition (e.g., `migrations/v1.0_to_v1.1.json`).
 
-**DOC_START Deklinabidea — Protocol Version and Seekable Flag.** The DOC_START token reinterprets its 11-bit Deklinabidea field to encode the protocol version and stream capabilities:
+**DOC_START payload — Protocol Version and Seekable Flag.** The payload of the DOC_START token (FEATURES bits 10–0, §11.5) encodes the protocol version and stream capabilities; bits 29–11 MUST be 0:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│       DOC_START Deklinabidea (11 bits)                    │
+│       DOC_START payload (FEATURES bits 10–0)              │
 ├──────────────────┬─────────────────┬─────────────────────┤
 │  Bits 5-10       │  Bits 1-4       │  Bit 0              │
 │  Minor (6b)      │  Major (4b)     │  Seekable (1b)      │
@@ -2831,7 +2824,7 @@ Ontology version transitions that change ID assignments MUST be accompanied by a
 - **Bits 1-4 — Protocol major version (4 bits):** Range 0–15. For v1.0: value = `0001`.
 - **Bits 5-10 — Protocol minor version (6 bits):** Range 0–63. For v1.0: value = `000000`.
 
-**Default v1.0 encoding:** Deklinabidea = `0b_000000_0001_X` where X = Seekable flag.
+**Default v1.0 encoding:** payload = `0b_000000_0001_X` where X = Seekable flag; with flow=START, FEATURES = 0x40000002 (not seekable) or 0x40000003 (seekable). Test vector: Appendix D.3 (CTL-1).
 
 **Forward compatibility:** A v1.0 decoder encountering a major version > 1 MUST reject the stream with a clear error ("unsupported BBP protocol version") rather than silently misinterpreting the token layout. A minor version mismatch within the same major version (e.g., v1.3 decoded by v1.0) SHOULD produce a warning but MUST NOT cause rejection — minor versions guarantee backward compatibility within the major version.
 
@@ -2841,19 +2834,19 @@ The binary stream format consumed by the Core Engine during training and the str
 
 #### NCBI_TAXONOMY_VERSION
 
-**Normative requirement.** Any stream that contains one or more LIVING_ENTITY tokens MUST include a `NCBI_TAXONOMY_VERSION` CONTROL token (FEATURES = 0x054) in the DOC_START block, immediately after `ONTOLOGY_VERSION`. A stream with LIVING_ENTITY tokens and no `NCBI_TAXONOMY_VERSION` is a MAJOR error. Streams without LIVING_ENTITY tokens MAY omit it.
+**Normative requirement.** Any stream that contains one or more LIVING_ENTITY tokens MUST include a `NCBI_TAXONOMY_VERSION` CONTROL token (selector 0x054) in the DOC_START block, immediately after `ONTOLOGY_VERSION`. A stream with LIVING_ENTITY tokens and no `NCBI_TAXONOMY_VERSION` is a MAJOR error. Streams without LIVING_ENTITY tokens MAY omit it.
 
 **Token format** — LITERAL block:
 
 ```
-[CONTROL, FEATURES=0x054, flow=LITERAL, payload_bytes=3]
+[CONTROL, NCBI_TAXONOMY_VERSION, flow=LITERAL, byte_length=3]
 [raw bytes: YY YY MM 00 00 00 00 00]
             ^^^^^  ^^
             year   month
             (year: uint16 big-endian, value ≥ 2000)
             (month: uint8, range 1–12)
             (5 bytes 0x00 padding → 8 bytes total, stream-aligned)
-[CONTROL, FEATURES=0x054, flow=END, deklinabidea=0]
+[CONTROL, NCBI_TAXONOMY_VERSION, flow=END]
 ```
 
 Example for March 2026: bytes `07 EA 03 00 00 00 00 00` (year=0x07EA=2026, month=0x03=March).
@@ -2865,12 +2858,26 @@ Example for March 2026: bytes `07 EA 03 00 00 00 00 00` (year=0x07EA=2026, month
 For languages with complex politeness systems (Japanese, Korean, Javanese), a CONTROL UET at the start of a paragraph or document sets the register level. The register applies to all tokens until the next register CONTROL or end of scope.
 
 ```
-[CONTROL, FEATURES=REGISTER_FORMAL, flow=UNIT]
+[CONTROL, REGISTER_FORMAL, flow=UNIT]
 ```
 
-### 11.5 CONTROL Payload Registry
+### 11.5 CONTROL Selector Registry
 
-The CONTROL meta-type (0o66) uses its FEATURES payload field as a function selector. To avoid ambiguity between punctuation, structure, register, compositionality, and extension functions, FEATURES values are organized in ranges:
+A CONTROL token says which function it performs in its LEMMA and carries that function's data, if any, in FEATURES:
+
+```
+LEMMA (32b):
+  bit  31     : 0                (Entity discriminator)
+  bits 30-25  : 0o66             (CONTROL)
+  bits 24-0   : selector         (the function, from the table below)
+FEATURES (32b):
+  bits 31-30  : flow             (§4.3)
+  bits 29-0   : payload          (defined per selector; MUST be 0 when the
+                                  selector defines none; the byte length on a
+                                  LITERAL opening token, §4.4)
+```
+
+CONTROL tokens carry no grammatical fields. The END token of a CONTROL block carries the paired *_END selector where the table defines one (sentence, paragraph, document, reasoning) and otherwise repeats the selector of its START. CONTROL stays Class B (§2.3): the table is part of this specification and is not renumbered. Selectors are organized in ranges; selectors above 0xFFF, other than SYNC, are reserved:
 
 | Range | Category | Defined values |
 |-------|----------|---------------|
@@ -2885,19 +2892,20 @@ The CONTROL meta-type (0o66) uses its FEATURES payload field as a function selec
 | 0x052 | **PROFILE** | Encoder provenance tag (informative). Payload 0x000 = Frontier Translator (Teacher LLM); 0x001 = deterministic parser (§13.1.1). MUST NOT be used to declare a protocol subset. Receivers MUST accept all valid BBP-64 tokens regardless of PROFILE value. See §2.8. |
 | 0x053 | **ONTOLOGY_VERSION** | Vocabulary ontology version declaration (Section 11.3) |
 | 0x054 | **NCBI_TAXONOMY_VERSION** | NCBI Taxonomy version declaration — MUST appear in DOC_START of any stream containing LIVING_ENTITY tokens (§11.3). LITERAL block, 3-byte payload: year (uint16 big-endian) + month (uint8). See V-NCBI-VERSION-1. |
-| 0x055–0x05F | **Reserved** | Future checkpoint/profile extensions |
+| 0x055 | **MATH_ERROR** | Runtime evaluation error (§10.3.2). Payload: error code and backward distance to the MATH_EXPRESSION |
+| 0x056–0x05F | **Reserved** | Future checkpoint/profile extensions |
 | 0x060–0x08F | **Programming** | 96=func_def, 97=func_call, 98=return, ... 124=AST_OPAQUE, 125=LAMBDA, 126=DECORATOR, ... 136=INDEX_ACCESS **(see Section 16.2 for the full registry: 41 constructs, 137–143 reserved)** |
 | 0x090 | **SPEECH_ACT** | Illocutionary force frame: performative, promise, declaration, request, etc. (see §11.5.2 and §11.6) |
-| 0x091–0xFFE | **Reserved** | Future use |
-| 0xFFF | **SYNC** | Synchronization marker (Section 11.2). Wire pattern: `[0x6DFFFFFF][0xFFFFFFFF]` |
+| 0x091–0xFFF | **Reserved** | Future use |
+| 0x1FFFFFF | **SYNC** | Synchronization marker (Section 11.2): selector all ones. Wire pattern: `[0x6DFFFFFF][0xFFFFFFFF]` |
 
-Encoders MUST use values from defined ranges. Decoders encountering an unrecognized CONTROL FEATURES SHOULD skip the token with a warning.
+Encoders MUST use values from defined ranges. Decoders encountering an unrecognized CONTROL selector SHOULD skip the token with a warning.
 
 ### 11.5.1 HONORIFIC_CONTEXT Payload (0x030)
 
 When a stream encodes content requiring complex honorific inference — particularly keigo, where the choice of lexical form (*いらっしゃる* vs. *いる*) depends on the speaker-addressee-referent triad — a HONORIFIC_CONTEXT CONTROL token at the opening of the relevant scope provides role-assignment metadata to the Frontier Renderer.
 
-**HONORIFIC_CONTEXT CONTROL token FEATURES payload (bits 27–0, 28 bits):**
+**HONORIFIC_CONTEXT CONTROL token FEATURES payload (bits 27–0, 28 bits; bits 29–28 are 0):**
 
 ```
 bits 27-24  : speech_style   (4b)
@@ -2926,7 +2934,7 @@ This token is **informative for Renderers, not normative for Core Engine process
 
 SPEECH_ACT encodes the illocutionary force of an utterance — what the speaker is *doing* with the words, not merely what the words describe. Following Austin (1962) and Searle (1969), performative utterances constitute acts by being uttered ("I hereby declare you married") rather than describing acts. BBP encodes the full speech act frame, including institutional domain and felicity conditions, using the SPEECH_ACT CONTROL token as a block opener.
 
-**SPEECH_ACT CONTROL token FEATURES payload (bits 27–0, 28 bits):**
+**SPEECH_ACT CONTROL token FEATURES payload (bits 27–0, 28 bits; bits 29–28 are 0):**
 
 ```
 bits 27-24  : illocutionary_force (4b)
@@ -3124,12 +3132,12 @@ STATE_CHECKPOINT provides periodic "I-frames" (by analogy with video codecs) tha
 
 #### 11.7.2 Token Format
 
-CONTROL FEATURES `STATE_CHECKPOINT` = **0x050**, emitted as a LITERAL block:
+CONTROL selector `STATE_CHECKPOINT` = **0x050**, emitted as a LITERAL block:
 
 ```
-Token N:   [CONTROL, FEATURES=0x050, flow=LITERAL, payload_literal=L]
+Token N:   [CONTROL, STATE_CHECKPOINT, flow=LITERAL, byte_length=L]
 [raw bytes: L bytes of checkpoint data, padded to 8-byte boundary]
-Token N+1: [CONTROL, FEATURES=0x050, flow=END, deklinabidea=0]
+Token N+1: [CONTROL, STATE_CHECKPOINT, flow=END]
 ```
 
 **Checkpoint data format (raw bytes):**
@@ -3228,10 +3236,10 @@ This design follows the H.264 video codec model: STATE_CHECKPOINTs are P-frames 
 
 #### 11.8.2 Token Format
 
-CONTROL FEATURES `KEYFRAME` = **0x051**, emitted as a LITERAL block:
+CONTROL selector `KEYFRAME` = **0x051**, emitted as a LITERAL block:
 
 ```
-Token N:   [CONTROL, FEATURES=0x051, flow=LITERAL, payload_literal=L]
+Token N:   [CONTROL, KEYFRAME, flow=LITERAL, byte_length=L]
 [raw bytes:
   - Standard checkpoint data (same format as STATE_CHECKPOINT, §11.7.2)
   - Entity count (uint16, big-endian): K active entities
@@ -3241,7 +3249,7 @@ Token N:   [CONTROL, FEATURES=0x051, flow=LITERAL, payload_literal=L]
     - Grammar snapshot (uint16): last known case (bits 15–11), number
       (bits 10–8) and determiner (bits 7–4); bits 3–0 are 0
 ]
-Token N+1: [CONTROL, FEATURES=0x051, flow=END, deklinabidea=0]
+Token N+1: [CONTROL, KEYFRAME, flow=END]
 ```
 
 #### 11.8.3 Semantics
@@ -3923,9 +3931,9 @@ A_CLF2: A CLF auxiliary token (identified by its structural position
 
 ```
 B1: Every START MUST have a matching END with the same meta-type.
-    Exception: CONTROL blocks, where the END meta-type is always
-    CONTROL (0o66) regardless of the specific CONTROL FEATURES in
-    the START token. A meta-type mismatch (outside the CONTROL
+    For CONTROL blocks, the END token MUST carry the paired *_END
+    selector where §11.5 defines one, and otherwise the selector of
+    its START. A meta-type mismatch (outside the CONTROL
     exception) is a structural error.
     SEVERITY: CRITICAL (error)
 
@@ -5512,7 +5520,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1).
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1); for CONTROL, the selector (25b, its own categorical embedding table, §11.5) and the payload (30b, embedded per selector, by the value path when numeric).
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -5521,7 +5529,7 @@ Fields where the zero value is defined as a **linguistically meaningful unmarked
 The distinction between "absent" and "unmarked" is determined by the normative definition of each field value in its defining section. An implementation that applies the wrong policy (treating an unmarked category as absent, or vice versa) is non-conformant.
 
 - [ ] Design and implement compositional embedding architecture:
-  - Decompose each 64-bit token into its constituent fields (flag, meta-type/verb-root, flow/system, FEATURES/TAM, deklinabidea/arguments).
+  - Decompose each 64-bit token into its constituent fields (LEMMA: flag, meta-type or verb system, concept or verb id; FEATURES: flow, case, number and the other grammar fields, or TAM and arguments).
   - Each field has its own embedding table of dimension D_model (normative decision: summation, §15.5.1). The token embedding is the element-wise sum of all field embeddings.
   - This mirrors how BBP itself is compositional: the embedding of a token is composed from the embeddings of its structural components.
   - **This is the mechanism by which BBP's "structural clarity" converts into computational advantage**: each sub-embedding learns the semantics of its field independently, and the composed embedding inherits structure that BPE embeddings must discover from distributional context alone. Two BBP tokens that share a case field will share a case sub-embedding, enabling systematic generalization across tokens — an advantage unavailable with unstructured BPE token IDs.
@@ -5749,7 +5757,7 @@ The Universal Teacher (world-class LLM) was used to generate the corpus but is t
 - [ ] v1.1: Use reserved NOR extended bits (0-3) for evidentiality/allocutive.
 - [x] ~~v1.1: Add inclusive/exclusive distinction for first person plural.~~ **Resolved in r16:** CLUSIVITY native verb feature field (§3.9).
 - [x] ~~v1.1: Add antipassive and applicative voice.~~ **Resolved in r16:** VOICE_EXT native verb feature field (§3.5).
-- [x] ~~v1.1: Add stream version header for forward compatibility.~~ **Resolved in r16:** Protocol version in DOC_START Deklinabidea (§11.3).
+- [x] ~~v1.1: Add stream version header for forward compatibility.~~ **Resolved in r16:** Protocol version in the DOC_START payload (§11.3).
 - [ ] v1.2+: Meta-cognitive primitives for Core Engine reasoning (HYPOTHESIS, RETRACTION, INFERENCE_STEP) based on research findings from Phase 3.
 - [ ] Ongoing: Maintain the BBP specification, the Class A dictionary, the Han rank table (append-only, Appendix K), Language Registry, and Axiomatic Validator axiom set as living documents with semantic versioning.
 
@@ -5855,9 +5863,9 @@ These are optional (zero cost if absent), language-specific (a Rust encoder emit
 
 - **Mechanically derivable from source code.** Unlike natural language → BBP-IR (which requires an LLM for semantic analysis), code → BBP-AST can be largely automated: existing language parsers (Python `ast`, Rust `syn`, JavaScript `acorn`, etc.) produce ASTs that are mechanically convertible to BBP-AST. The Teacher LLM is only needed for semantic enrichment (meaningful names → Han identifiers or NAME_WORK entries, pattern recognition, intent annotation).
 
-### 16.2 CONTROL Payload Registry — Programming Constructs
+### 16.2 CONTROL Selector Registry — Programming Constructs
 
-All programming constructs are encoded as CONTROL UETs (meta-type 0o66) with FEATURES values in the range 0x060–0x08F. This provides 48 slots, of which 41 are defined (96–136) and 7 are reserved (137–143).
+All programming constructs are encoded as CONTROL UETs (meta-type 0o66) with selectors (LEMMA concept_id, §11.5) in the range 0x060–0x08F. This provides 48 slots, of which 41 are defined (96–136) and 7 are reserved (137–143).
 
 Constructs that delimit a scope or body use flow=START/END. Constructs that are atomic use flow=UNIT.
 
@@ -6437,7 +6445,7 @@ BBP-CoT (Chain of Thought) makes the epistemic status of every reasoning step **
 
 ### 17.2 Meta-Cognitive Primitives — Detailed Specification
 
-All meta-cognitive primitives are UETs from Group 7 (0o7x). They use the standard 64-bit Entity Token layout (LEMMA 32b + FEATURES 32b). Within FEATURES: bits 30–31=flow (2b), bits 25–29=case (5b), and bits 0–24 (the standard Deklinabidea fields: number, determiner, classifier, animacy, noun_class, register) are **reinterpreted** as the meta-cognitive payload specific to each primitive. When not reinterpreted, Deklinabidea fields SHOULD be UNMARKED (all zeros).
+All meta-cognitive primitives are UETs from Group 7 (0o7x). They use the standard 64-bit Entity Token layout (LEMMA 32b + FEATURES 32b). Within FEATURES: bits 30–31=flow (2b), bits 25–29=case (5b), and bits 0–24 (the standard Entity grammar fields: number, determiner, classifier, animacy, noun_class, register) are **reinterpreted** as the meta-cognitive payload specific to each primitive. When not reinterpreted, these grammar fields SHOULD be UNMARKED (all zeros).
 
 #### 17.2.1 HYPOTHESIS (0o70) — Tentative Proposition
 
@@ -6744,7 +6752,7 @@ A complete reasoning chain is enclosed in a top-level CONTROL block using a new 
 | 22 | 0x016 | REASONING_START |
 | 23 | 0x017 | REASONING_END |
 
-*(Added to the Structure sub-range 0x010–0x01F of the CONTROL FEATURES registry.)*
+*(Added to the Structure sub-range 0x010–0x01F of the CONTROL selector registry.)*
 
 ```
 [CONTROL, REASONING_START, flow=START]     → reasoning chain begins
@@ -7147,7 +7155,7 @@ Where:
 | **AMR** | Abstract Meaning Representation; a text-based semantic formalism using PENMAN/S-expression notation. BBP shares its motivation but diverges in execution (Section 1.7) |
 | **Extended Reference** | A REFERENCE UET with `flow=LITERAL` that provides 32-bit or 64-bit absolute token indexing for long-range coreference beyond the 2²⁵−1-token reach of the inline distance (Section 8.5) |
 | **STATE_CHECKPOINT** | A CONTROL LITERAL block (FEATURES 0x050) that snapshots the current nesting stack state, enabling O(256) random access in Seekable streams (Section 11.7) |
-| **KEYFRAME** | A heavy checkpoint (CONTROL FEATURES 0x051) that includes both nesting state and an entity table, providing complete self-contained recovery for RAG and long streams (Section 11.8) |
+| **KEYFRAME** | A heavy checkpoint (CONTROL selector 0x051) that includes both nesting state and an entity table, providing complete self-contained recovery for RAG and long streams (Section 11.8) |
 | **BBP-Full** | Informal term (deprecated as a protocol profile) for BBP streams produced by a Frontier Translator (Teacher LLM encoder) with full ergative-absolutive analysis, bound modifier tokens, and rich evidentiality. The distinction is a property of the encoder, not the wire protocol. See §2.8 and §13.1.1. |
 | **BBP-Lite** | Informal term (deprecated as a protocol profile) for BBP streams produced by a deterministic parser encoder (§13.1.1), typically with UNMARKED case, no evidentiality, and no DISAMBIGUATION. The resulting stream is valid BBP-64; receivers MUST NOT treat it as a distinct protocol variant. See §2.8 and §13.1.1. |
 | **Seekable** | A stream capability flag (DOC_START bit 0) indicating that STATE_CHECKPOINTs are present at regular intervals, enabling efficient random access (Section 11.3) |
@@ -7422,7 +7430,7 @@ Bits (FEATURES): 00_00010_001_0001_0000_00_0000_000000_00
 LEMMA:
   bit  31    = 0             Entity discriminator
   bits 30–25 = 110110        meta_type=CONTROL(54=0o66)
-  bits 24–0  = 0x1FFFFFF     concept_id=all-ones
+  bits 24–0  = 0x1FFFFFF     selector=all-ones (SYNC)
 
   (0  << 31) = 0x00000000
   | (54 << 25)= 0x6C000000
@@ -7435,12 +7443,38 @@ FEATURES:
 
 Wire: [LEMMA=0x6DFFFFFF][FEATURES=0xFFFFFFFF]
 
-This pattern is structurally impossible for any valid operational token:
-a CONTROL token with flow=LITERAL is legal only for the metadata blocks that
-define one (STATE_CHECKPOINT, KEYFRAME, NCBI_TAXONOMY_VERSION, §11), whose
-FEATURES carry a byte length, never all ones; and all grammar fields
-simultaneously at reserved/maximum values is excluded by the grammar field
-constraints of §4.
+This pattern cannot occur as any other token: selector 0x1FFFFFF is reserved
+for SYNC (§11.5), and SYNC's FEATURES are fixed at all ones.
+```
+
+**Vector CTL-1:** DOC_START, protocol v1.0, seekable (§11.3)
+
+```
+LEMMA:
+  bit  31    = 0             Entity discriminator
+  bits 30–25 = 110110        meta_type=CONTROL(54=0o66)
+  bits 24–0  = 0x014         selector=DOC_START (20, §11.5)
+
+  (0  << 31) = 0x00000000
+  | (54 << 25)= 0x6C000000
+  | 20       = 0x00000014
+  ──────────────────────────
+  LEMMA      = 0x6C000014
+
+FEATURES:
+  bits 31–30 = 01            flow=START
+  bits 29–11 = 0             reserved
+  bits 10–5  = 000000        protocol minor = 0
+  bits  4–1  = 0001          protocol major = 1
+  bit   0    = 1             seekable
+
+  (1 << 30)  = 0x40000000
+  | (1 << 1) = 0x00000002
+  | 1        = 0x00000001
+  ──────────────────────────
+  FEATURES   = 0x40000003
+
+Wire: [LEMMA=0x6C000014][FEATURES=0x40000003]
 ```
 
 **Vector UET-3:** DICT_WORD 牛 'cattle' with natural_gender=FEMININE ('cow'; Spanish *vaca*, *ternera* for the young animal)
@@ -8266,6 +8300,7 @@ Normative revision. Gives REFERENCE and CONTROL a BBP-64 layout: the identity or
 | ID | Change | Section | Description |
 |----|--------|---------|-------------|
 | N-1 | REFERENCE carries a relative backward distance in its LEMMA | §2.6, §5.1, §5.4 rules 5 and 13, §8.1, §8.2, §8.3, §8.5, §11.8.2, §11.8.3, §13.2.1 B3, F1, G6, §14.1, §15.5.1, §16, §17.2, §17.7, App D.5 RE-1 (new), App A, App E.2, App F, App I.1, README | NORMATIVE CHANGE (author decision): the inline backpointer was "the FEATURES payload field", a pre-BBP-64 12-bit field; in BBP-64 it collided with the case, number and determiner that the same FEATURES carries, and its 0–4095 range, described as "the last 4,096 tokens", was an absolute index reaching only the first 4,096. The inline REFERENCE now holds a backward distance d (1 … 2²⁵−1) in LEMMA concept_id, free because REFERENCE inherits its referent's concept, and FEATURES keeps the coreferent's own grammar. A distance was chosen over an absolute index because local anaphora gives small, learnable values and survives windowing and concatenation. The Extended Reference stays absolute. The §8.1 example used the forbidden flow=START and now uses a subordination block. KEYFRAME (on-disk format change, author-approved): `local_alias` is removed, since a seeking parser resolves any REFERENCE through the entity table's original index; entries shrink from 9 to 7 bytes, and the "Deklinabidea snapshot" becomes a BBP-64 grammar snapshot (case, number, determiner). BBP-IR `reference_target` stays absolute and the Compiler writes the distance. The distance is embedded by the value path, never as a concept_id. Notation `[REFERENCE, FEATURES→x]` becomes `[REFERENCE → x]`. Version bumped to r43. |
+| N-2 | CONTROL selector in the LEMMA, payload in FEATURES bits 29–0 | §2.3, §2.8, §5.1, §10.3.2, §10.3.3 J3, §11.1, §11.2, §11.3, §11.4, §11.5, §11.5.1, §11.5.2, §11.7.2, §11.8.2, §13.2.1 B1, §15.5.1, §15.7.3, §16.2, §17.2, §17.3, App A, App D.3 CTL-1 (new) | NORMATIVE CHANGE (author decision): CONTROL used "its FEATURES payload field as a function selector", a pre-BBP-64 field with no position in the 32-bit FEATURES, and several tokens "reinterpreted" an 11-bit Deklinabidea that BBP-64 no longer has. The selector is now the LEMMA concept_id (CONTROL defines this layout as a Class B member). FEATURES holds flow in bits 31–30 and a per-selector payload in bits 29–0, which MUST be 0 when the selector defines none and holds the byte length on a LITERAL opening token. The §11.5 table is not renumbered. Absolute payload positions: DOC_START bits 10–0 (seekable 0, major 4–1, minor 10–5), ONTOLOGY_VERSION bits 11–0, PROFILE bits 29–0; HONORIFIC_CONTEXT and SPEECH_ACT keep 27–0. MATH_ERROR had no selector: it takes 0x055 from the reserved range, and its 16-bit backpointer becomes a 26-bit backward distance (bits 25–0) to the MATH_EXPRESSION START. SYNC is selector 0x1FFFFFF instead of 0xFFF (now reserved); its wire value 0x6DFFFFFF_FFFFFFFF is unchanged and its uniqueness now rests on the selector. B1 now requires a CONTROL END token to carry the paired *_END selector or its START selector. PLACEHOLDER_RESOLVE (§8.4) is deliberately left in its old form pending the Chinese-pivot design. |
 
 ### Changelog (r41 → r42)
 
