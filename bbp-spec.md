@@ -2,8 +2,8 @@
 
 ## Neuro-Symbolic Interlingua for Machine Cognition and Inter-Agent Communication
 
-**Version:** 1.0-draft-r42  
-**Date:** 2026-12-06  
+**Version:** 1.0-draft-r43  
+**Date:** 2026-12-11  
 **Author:** Arkaitz Múgica <me@arkaitz.dev>  
 **Status:** Working Draft
 
@@ -736,7 +736,7 @@ Tokens are aligned to **8 bytes**. LITERAL byte blocks MUST be padded with `0x00
 
 ### 2.6 Token Indexing
 
-REFERENCE and other index-based operators count **logical tokens** (each 64-bit token counts as 1). Raw LITERAL bytes do not increment the token index.
+REFERENCE and other index-based operators count **logical tokens** (each 64-bit token counts as 1). Raw LITERAL bytes do not increment the token index. Inline pointers (REFERENCE, §8.1; MATH_ERROR, §10.3.2) are relative backward distances in logical tokens; the Extended Reference (§8.5) carries an absolute logical index.
 
 ### 2.7 Rationale: Why BBP-64 (32+32)
 
@@ -1276,7 +1276,7 @@ Sub-type = language *class*; FEATURES = specific language ID from the **BBP Lang
 | Code | Octal | Name | Description |
 |------|-------|------|-------------|
 | 48 | 0o60 | DISAMBIGUATION | Parse ambiguity marker |
-| 49 | 0o61 | REFERENCE | Coreference pointer (FEATURES = target token index) |
+| 49 | 0o61 | REFERENCE | Coreference pointer (LEMMA concept_id = backward distance to the referent; FEATURES = the coreferent's own grammar) |
 | 50 | 0o62 | CONDITIONAL | If/then/else block markers |
 | 51 | 0o63 | TEMPORAL | Before/after/during/while; also fine aspect (Section 6.7.3) |
 | 52 | 0o64 | MODAL | Possibly/necessarily/probably |
@@ -1571,7 +1571,7 @@ The index grows automatically during Frontier Translator training: patterns that
 2. A MATH_EXPRESSION block inside a BBP-AST type annotation position SHOULD be replaced with TYPE_EXPR (see Axiom E13).
 3. A SCI_TAXONOMY UET SHOULD use literal blocks (LITERAL + END).
 4. A SCI_CHEMISTRY UET (0o42) MAY encode atomic number in FEATURES (1-118).
-5. A REFERENCE UET (0o61) MUST have a FEATURES value that is a valid **logical token index** in the current stream (range 0-4095). Forward references are handled via PLACEHOLDER (Section 8.4), not REFERENCE.
+5. An inline REFERENCE UET (0o61) MUST carry in its LEMMA concept_id a backward distance d with 1 ≤ d ≤ its own logical token index (§8.1). Forward references are handled via PLACEHOLDER (Section 8.4), not REFERENCE.
 6. A LANG_* UET with flow=LITERAL opens a code literal block; raw bytes follow until END.
 7. Empty blocks (START immediately followed by END with no intervening content) are **invalid**. Parsers SHOULD discard them with a warning.
 8. A LITERAL token whose byte_length is 0 is **invalid**. Use UNIT for contentless tokens.
@@ -1579,7 +1579,7 @@ The index grows automatically during Frontier Translator training: patterns that
 10. A TEMPORAL UET (0o63) whose concept_id is an ASPECT_FINE value (0x010–0x018, §5.5.1) MUST immediately precede a UAT (or an EVIDENTIAL+UAT pair). See Section 6.7.
 11. A HYPOTHESIS UET (0o70) SHOULD use flow=START/END to delimit the hypothesized proposition. A HYPOTHESIS with flow=UNIT is valid for single-token hypotheses.
 12. A CONCLUSION UET (0o71) SHOULD be preceded by at least one EVIDENCE (0o73) block or INFERENCE_STEP (0o75) in the same reasoning scope. Absence triggers a MINOR warning (not an error — conclusions from implicit reasoning are valid but flagged).
-13. A RETRACTION UET (0o72) MUST be followed by a REFERENCE UET (0o61) whose FEATURES points to the retracted HYPOTHESIS or CONCLUSION. A RETRACTION not followed by a REFERENCE is invalid.
+13. A RETRACTION UET (0o72) MUST be followed by a REFERENCE UET (0o61) that points to the retracted HYPOTHESIS or CONCLUSION. A RETRACTION not followed by a REFERENCE is invalid.
 14. An EVIDENCE UET (0o73) SHOULD use flow=START/END to delimit the evidential content. The content MAY include any valid BBP tokens: natural language propositions, code blocks (BBP-AST), mathematical expressions, or references to prior blocks.
 15. A QUERY UET (0o74) SHOULD use flow=START/END to delimit the question content. The content SHOULD include at least one PRONOUN with determiner=INTERROGATIVE or a DICT_WORD identifying the unknown.
 16. An INFERENCE_STEP UET (0o75) MUST immediately precede or be contained within a CONCLUSION block. An INFERENCE_STEP outside any reasoning context triggers a MINOR warning.
@@ -2144,29 +2144,44 @@ The first UAT establishes the argument frame; subsequent UATs inherit the subjec
 
 ### 8.1 Solution: REFERENCE Token
 
-A UET with meta-type REFERENCE (0o61) uses its FEATURES payload field as a **backpointer** — the **logical token index** of the referent in the current stream.
+A UET with meta-type REFERENCE (0o61) is a **backpointer** to an earlier token: the referent. It carries two things, in separate words:
+
+```
+LEMMA (32b):
+  bit  31     : 0                (Entity discriminator)
+  bits 30-25  : 0o61             (REFERENCE)
+  bits 24-0   : d                (backward distance, 1 … 2²⁵−1)
+FEATURES      : standard Entity layout (§4.1), flow=UNIT: the coreferent's
+                own case, number, determiner and other grammatical fields
+```
+
+The referent is the token whose logical index is the REFERENCE's own logical index minus d (§2.6). A REFERENCE has no concept of its own (it inherits its referent's), so the concept_id field is free to hold the distance. FEATURES keeps the coreferent's grammatical role in its own clause, which usually differs from the referent's.
+
+**Example:** "Juan dijo que él vendría" (Juan said that he would come)
 
 ```
 Token 0: [Juan, NAME_PERSON, flow=LITERAL, FEATURES=4]
          [raw: 4A 75 61 6E 00 00 00 00]               → "Juan" (4 bytes content + 4 bytes 0x00 padding = 8 bytes)
 Token 1: [NAME_PERSON, flow=END, case=ERG, SINGULAR, DEF]  → Juan is ergative
 Token 2: [say, UAT, NOR-NORK, PAST, S:3, O:3]         → said
-Token 3: [REFERENCE, FEATURES=0, ABS, flow=START]        → "he" → points to token 0
-Token 4:   [come, UAT, NOR, FUT, S:3]                  → would come
-Token 5: [flow=END, ABS]                                → clause closes
+Token 3: [CONTROL, SUBORDINATION, flow=START]          → "that …"
+Token 4:   [REFERENCE, d=4, ABS, SINGULAR, DEF]        → "he" → token 4 − 4 = token 0
+Token 5:   [come, UAT, NOR, FUT, S:3]                  → would come
+Token 6: [CONTROL, SUBORDINATION, flow=END]            → clause closes
 ```
 
-The REFERENCE FEATURES=0 points to token 0 (the LITERAL token for "Juan"). Note that raw data bytes between tokens 0 and 1 are *not* counted in the index.
+The referent is token 0, the LITERAL opening token for "Juan". The raw bytes between tokens 0 and 1 are *not* counted (§2.6). Juan is ergative in the main clause and "he" is absolutive in the subordinate one; each token carries its own case. Test vector: Appendix D.5 (RE-1).
 
 ### 8.2 Constraints
 
-- Payload range 0-4095 limits backpointer to the last 4,096 logical tokens.
+- The distance ranges over 1 … 2²⁵−1 (33,554,431) logical tokens back. A distance of 0 is invalid: a REFERENCE cannot point to itself.
 - A REFERENCE inherits the ontological type of its referent.
-- For longer documents, use an Extended Reference (Section 8.5): a REFERENCE with `flow=LITERAL` containing an absolute 32-bit or 64-bit token index.
+- For a referent further back, use an Extended Reference (Section 8.5): a REFERENCE with `flow=LITERAL` containing an absolute 32-bit or 64-bit token index.
+- A distance is relative, so it survives cutting a stream into windows or concatenating streams, and local anaphora gives small, regular values that a model can learn.
 
 ### 8.3 Forward References (Backward Compatibility)
 
-Direct forward references via REFERENCE tokens remain **prohibited**. REFERENCE payloads MUST always point to a token with a lower index than the current token. For cataphoric constructions (forward-pointing pronouns), use the PLACEHOLDER mechanism (Section 8.4).
+Direct forward references via REFERENCE tokens remain **prohibited**. An inline REFERENCE always points back, because its distance is at least 1; an Extended Reference MUST carry an index lower than its own. For cataphoric constructions (forward-pointing pronouns), use the PLACEHOLDER mechanism (Section 8.4).
 
 ### 8.4 Cataphora — PLACEHOLDER with Deferred Resolution
 
@@ -2239,7 +2254,7 @@ Structure:
 2. The raw index bytes, big-endian, padded with 0x00 to 8 bytes (§4.4, Axiom B10).
 3. Closing REFERENCE token, flow=END, whose FEATURES carry the coreferent's grammatical role (case, number, determiner).
 
-The index MUST be lower than the logical index of the opening token: forward references are never allowed (Axiom B9; cataphora uses PLACEHOLDER, §8.4). REFERENCE never uses flow=START (Axiom B11). Test vector: Appendix D.5 (ER-1).
+The index MUST be lower than the logical index of the opening token: forward references are never allowed (Axiom B9; cataphora uses PLACEHOLDER, §8.4). REFERENCE never uses flow=START (Axiom B11). The inline form (§8.1) is used whenever the distance fits in 25 bits; the extended form only when it does not. The opening token's concept_id 0 is not a distance: flow=LITERAL marks the extended form. Test vector: Appendix D.5 (ER-1).
 
 ## 9. Disambiguation — Explicit Uncertainty
 
@@ -3220,18 +3235,18 @@ Token N:   [CONTROL, FEATURES=0x051, flow=LITERAL, payload_literal=L]
 [raw bytes:
   - Standard checkpoint data (same format as STATE_CHECKPOINT, §11.7.2)
   - Entity count (uint16, big-endian): K active entities
-  - For each entity (K entries, 9 bytes each):
+  - For each entity (K entries, 7 bytes each):
     - Original logical_token_index (uint32): where entity was first defined
-    - Local alias (uint16): short ID usable by REFERENCE in this segment
     - Meta-type (uint8): entity's meta-type
-    - Deklinabidea snapshot (uint16): last known case/number/det
+    - Grammar snapshot (uint16): last known case (bits 15–11), number
+      (bits 10–8) and determiner (bits 7–4); bits 3–0 are 0
 ]
 Token N+1: [CONTROL, FEATURES=0x051, flow=END, deklinabidea=0]
 ```
 
 #### 11.8.3 Semantics
 
-After a KEYFRAME, REFERENCE tokens can use the `local_alias` field (0–65535) from the entity table as their FEATURES, providing compact backpointers to entities defined before the KEYFRAME without requiring access to the original stream.
+After a KEYFRAME, REFERENCE tokens keep their normal form. A parser that has landed on the KEYFRAME knows its own logical index (from the checkpoint data, §11.7.2), so it turns a REFERENCE's distance, or an Extended Reference's absolute index, into the referent's absolute index and looks that index up in the entity table (`original logical_token_index`). Entities defined before the KEYFRAME therefore resolve without access to the earlier stream.
 
 A parser that lands on a KEYFRAME has complete context: nesting stack (from the embedded checkpoint data) and referenciable entities (from the entity table). Nothing before the KEYFRAME is needed.
 
@@ -3917,7 +3932,8 @@ B1: Every START MUST have a matching END with the same meta-type.
 B2: Nesting depth MUST return to 0 at SENTENCE_END
     SEVERITY: CRITICAL (error)
 
-B3: REFERENCE.FEATURES MUST be < current logical token index
+B3: An inline REFERENCE's distance d (LEMMA concept_id) MUST satisfy
+    1 ≤ d ≤ current logical token index
     SEVERITY: CRITICAL (error)
 
 B4: LITERAL.FEATURES MUST be > 0
@@ -4113,7 +4129,7 @@ E16: A TYPE_EXPR MUST NOT appear outside a BBP-AST scope (i.e., outside a
 
 ```
 F1: A RETRACTION UET MUST be immediately followed by a REFERENCE UET
-    whose FEATURES points to a HYPOTHESIS or CONCLUSION token.
+    that points to a HYPOTHESIS or CONCLUSION token.
     SEVERITY: CRITICAL (error)
 
 F2: A RETRACTION's REFERENCE target MUST point to a token with
@@ -4187,8 +4203,8 @@ G5: A KEYFRAME's entity table MUST only reference entities
     that were defined prior to the KEYFRAME's position.
     SEVERITY: CRITICAL (error)
 
-G6: A KEYFRAME's local_alias values MUST be unique within the
-    entity table. Duplicate aliases are invalid.
+G6: A KEYFRAME's original logical_token_index values MUST be unique
+    within the entity table. Duplicate entries are invalid.
     SEVERITY: CRITICAL (error)
 ```
 
@@ -4634,7 +4650,7 @@ Entries below the frequency threshold are stored in a **candidate index** for hu
 - `num_kind`: Only for NUM_BLOCK tokens (§10.2); the Compiler writes it to LEMMA bits 24–22 of the block's opening and END NUM_BLOCK tokens (inner value tokens and nested blocks carry their own fields).
 - `executable`: Only for a MATH_EXPRESSION token with flow=START; `true` compiles to FEATURES bit 0 = 1 (§10.3.1). Omitted means `false`.
 - `raw_content`: Only for flow=LITERAL. Base64-encoded raw bytes (or UTF-8 string for text).
-- `reference_target`: Only for meta_type=REFERENCE. 0-based logical token index.
+- `reference_target`: Only for meta_type=REFERENCE. 0-based absolute logical token index of the referent. The Compiler writes the backward distance (current index − target) to LEMMA concept_id, or an Extended Reference when the distance exceeds 2²⁵−1 (§8.1, §8.5).
 - `placeholder_id`: Only for determiner=PLACEHOLDER. Local placeholder ID (0-2047).
 
 **TYPE_EXPR and TYPE_PARAM encoding in BBP-IR.** These meta-types use the standard Entity Object schema with no new fields. The `meta_type` field carries the string `"TYPE_EXPR"` or `"TYPE_PARAM"`; a TYPE_PARAM with flow=UNIT names its registry entry in `value` (§5.5.9). Example:
@@ -5496,7 +5512,7 @@ The combination method cannot be changed after training begins without retrainin
 
 *Entity Tokens:* meta-type (6b), concept_id (23b or 25b depending on meta-type variant), flow (2b), case (5b), number (3b), determiner (4b), noun_classifier (4b), animacy (2b), noun_class (4b), register (6b).
 
-*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY.
+*Self-descriptive meta-types:* sign (1b), magnitude (4b), parity (1b) for NUM_* value types, whose FEATURES are a 32-bit value embedded by a dedicated value path rather than the Entity grammatical fields above (they have no flow, case, number or determiner, §10.1); kingdom (3b), taxon_id (22b), vital_status (2b) for LIVING_ENTITY; the backward distance (25b) of an inline REFERENCE, embedded by the value path, never as a concept_id (§8.1).
 
 **Default and absent field values (normative).** Fields where the zero value is defined as **absent or inapplicable** for a given token (e.g., object_person=000 for intransitive verbs, indirect_person=000 when no indirect object exists) MUST contribute a **fixed zero-vector** to the token embedding — they are structurally absent and should not inject learned signal.
 
@@ -6043,7 +6059,7 @@ BBP-AST uses the same START/END stack mechanics defined in Section 7. Programmin
       [CONTROL, COND_BRANCH, flow=START]                   depth 3→4
         — condition —
         [MATH_EXPRESSION, flow=START]                      depth 4→5
-          [REFERENCE, FEATURES→"n"]                         depth 5
+          [REFERENCE → "n"]                                 depth 5
           [MATH_OPERATOR, le]                               depth 5
           [NUM_NATURAL, FEATURES=1]                         depth 5
         [MATH_EXPRESSION, flow=END]                        depth 5→4
@@ -6055,12 +6071,12 @@ BBP-AST uses the same START/END stack mechanics defined in Section 7. Programmin
 
     [CONTROL, RETURN, flow=UNIT]                           depth 2
     [MATH_EXPRESSION, flow=START]                          depth 2→3
-      [REFERENCE, FEATURES→"n"]                             depth 3
+      [REFERENCE → "n"]                                     depth 3
       [MATH_OPERATOR, mul]                           depth 3
       [CONTROL, FUNC_CALL, flow=START]                     depth 3→4
-        [REFERENCE, FEATURES→"factorial"]                   depth 4
+        [REFERENCE → "factorial"]                           depth 4
         [MATH_EXPRESSION, flow=START]                      depth 4→5
-          [REFERENCE, FEATURES→"n"]                         depth 5
+          [REFERENCE → "n"]                                 depth 5
           [MATH_OPERATOR, sub]                       depth 5
           [NUM_NATURAL, FEATURES=1]                         depth 5
         [MATH_EXPRESSION, flow=END]                        depth 5→4
@@ -6114,9 +6130,9 @@ The core constructs (FUNC_DEF, ASSIGN, VAR_DECL, LOOP_*, CONDITIONAL, RETURN) di
 ```
 — "x = x + 1" —
 [CONTROL, ASSIGN, flow=UNIT]
-[REFERENCE, FEATURES→"x"]                  → target (left-hand side)
+[REFERENCE → "x"]                          → target (left-hand side)
 [MATH_EXPRESSION, flow=START]
-  [REFERENCE, FEATURES→"x"]                → current value
+  [REFERENCE → "x"]                        → current value
   [MATH_OPERATOR, add]
   [NUM_NATURAL, FEATURES=1]
 [MATH_EXPRESSION, flow=END]
@@ -6144,7 +6160,7 @@ CLASS_DEF delimits a class body. Methods are FUNC_DEF blocks inside a CLASS_DEF.
   [CONTROL, FUNC_DEF, flow=START]                    → method
     [NAME_WORK, LITERAL, "distance_to", ...]
     [NAME_WORK, LITERAL, "other", UNIT]              → parameter
-    [REFERENCE, FEATURES→"Point"]                     → parameter type
+    [REFERENCE → "Point"]                             → parameter type
     [TYPE_PARAM, f64]                                 → return type
     — body —
     [CONTROL, RETURN, flow=UNIT]
@@ -6176,12 +6192,12 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
   [CONTROL, PROPERTY_ACCESS, flow=UNIT]
   [CONTROL, FUNC_CALL, flow=START]                   → .map(...)
     [CONTROL, PROPERTY_ACCESS, flow=UNIT]
-    [REFERENCE, FEATURES→"list"]
+    [REFERENCE → "list"]
     [NAME_WORK, LITERAL, "map", UNIT]
     [CONTROL, LAMBDA, flow=START]                    → lambda |x| x * 2
       [NAME_WORK, LITERAL, "x", UNIT]               → param
       [MATH_EXPRESSION, flow=START]
-        [REFERENCE, FEATURES→"x"]
+        [REFERENCE → "x"]
         [MATH_OPERATOR, mul]
         [NUM_NATURAL, FEATURES=2]
       [MATH_EXPRESSION, flow=END]
@@ -6191,7 +6207,7 @@ Functional patterns are naturally expressed through BBP-AST's existing compositi
   [CONTROL, LAMBDA, flow=START]                      → lambda |x| x > 10
     [NAME_WORK, LITERAL, "x", UNIT]
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"x"]
+      [REFERENCE → "x"]
       [MATH_OPERATOR, gt]
       [NUM_NATURAL, FEATURES=10]
     [MATH_EXPRESSION, flow=END]
@@ -6313,7 +6329,7 @@ The TRY_CATCH / TRY_BODY / CATCH_BODY / FINALLY_BODY constructs cover both excep
     [NAME_WORK, LITERAL, "error_propagation", UNIT]  → node_kind (Axiom E12)
     [CONTROL, FUNC_CALL, flow=START]
       [NAME_WORK, LITERAL, "try_parse", UNIT]
-      [REFERENCE, FEATURES→"input"]
+      [REFERENCE → "input"]
     [CONTROL, FUNC_CALL, flow=END]
   [CONTROL, AST_OPAQUE, flow=END]
 [CONTROL, VAR_DECL, flow=END]
@@ -6518,11 +6534,11 @@ Explicitly invalidates a prior HYPOTHESIS or CONCLUSION. RETRACTION is always fo
 
 **Target local ID (8 bits, bits 0-7):** The local ID of the HYPOTHESIS or CONCLUSION being retracted (expanded to 8 bits for wider range than emission IDs). For targets beyond local ID range, a REFERENCE UET MUST follow the RETRACTION.
 
-**Structural rule:** A RETRACTION MUST be followed by a REFERENCE UET whose FEATURES points to the opening token of the retracted block. This provides both human-readable local ID matching and machine-precise backpointer resolution.
+**Structural rule:** A RETRACTION MUST be followed by a REFERENCE UET that points to the opening token of the retracted block. This provides both human-readable local ID matching and machine-precise backpointer resolution.
 
 ```
 [RETRACTION, FEATURES=0x003, flow=UNIT]     → reason=CONTRADICTED, target_id=3
-[REFERENCE, FEATURES=<token_index>, flow=UNIT]
+[REFERENCE, d=<distance to the retracted block>, flow=UNIT]
 ```
 
 **A RETRACTION does not delete the retracted block from the stream.** It marks it as invalidated. The retracted block remains structurally present for audit trail purposes. A BBP-CoT processor builds a reasoning graph where retracted nodes are flagged but preserved.
@@ -6749,7 +6765,7 @@ The sequence of meta-cognitive blocks within a REASONING scope defines a **direc
 
 - **Nodes:** HYPOTHESIS, CONCLUSION, EVIDENCE, QUERY blocks.
 - **Edges:** REFERENCE backpointers from EVIDENCE → HYPOTHESIS (this evidence supports/undermines this hypothesis); INFERENCE_STEP → preceding EVIDENCE (this rule applies to this evidence); RETRACTION → retracted node (this node is invalidated).
-- **Acyclicity:** Guaranteed by the REFERENCE constraint that payloads must point to tokens with lower indices than the current token (Section 8.2).
+- **Acyclicity:** Guaranteed by the REFERENCE constraint that every pointer goes backward (distance ≥ 1, Section 8.2).
 
 A BBP-CoT processor can reconstruct this graph from the token stream and perform:
 - **Completeness checking:** Does every CONCLUSION have sufficient EVIDENCE?
@@ -6769,7 +6785,7 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
 [CONTROL, REASONING_START, flow=START]
 
   [HYPOTHESIS, flow=START, FEATURES=0x001]       → "This loop terminates"
-    [REFERENCE, FEATURES→LOOP_WHILE token]       → points to the loop in question
+    [REFERENCE → LOOP_WHILE token]               → points to the loop in question
     [DICT_WORD, "terminate", ABS, SINGULAR]
     [UAT, NOR, PRES, IMPERF, S:HURA]
   [HYPOTHESIS, flow=END]
@@ -6777,9 +6793,9 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
   [EVIDENCE, flow=START, FEATURES=0x301]         → COMPUTATION evidence
     — BBP-AST showing the decrement —
     [CONTROL, ASSIGN, flow=UNIT]
-    [REFERENCE, FEATURES→"counter"]
+    [REFERENCE → "counter"]
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"counter"]
+      [REFERENCE → "counter"]
       [MATH_OPERATOR, sub]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
@@ -6788,7 +6804,7 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
   [EVIDENCE, flow=START, FEATURES=0x601]         → CONSTRAINT evidence
     — The counter is bounded below by 0 —
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"counter"]
+      [REFERENCE → "counter"]
       [MATH_OPERATOR, ge]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
@@ -6796,7 +6812,7 @@ A BBP-CoT chain can contain BBP-AST blocks as evidence, hypotheses, or conclusio
 
   [INFERENCE_STEP, FEATURES=0x503, flow=UNIT]    → MATHEMATICAL: INDUCTION_STEP
   [CONCLUSION, flow=START, FEATURES=0x231]       → STRONG, basis=3, id=1
-    [REFERENCE, FEATURES→HYPOTHESIS token]
+    [REFERENCE → HYPOTHESIS token]
     [DICT_WORD, "confirm", ABS]
     [UAT, NOR-NORK, PRES, PERF, AFF, S:HURA, O:HURA]
   [CONCLUSION, flow=END]
@@ -6908,11 +6924,11 @@ BBP-CoT's typed structure (HYPOTHESIS → EVIDENCE → INFERENCE_STEP → CONCLU
     "The function returns incorrect values"
   [EVIDENCE, flow=END]
   [EVIDENCE, flow=START, type=OBSERVATION, weight=7, id=2]
-    [REFERENCE, FEATURES→evidence_1]                    ← circular: cites itself
+    [REFERENCE → evidence_1]                            ← circular: cites itself
     "The return values are wrong"                       ← paraphrase of evidence 1
   [EVIDENCE, flow=END]
   [EVIDENCE, flow=START, type=OBSERVATION, weight=6, id=3]
-    [REFERENCE, FEATURES→evidence_1]                    ← circular again
+    [REFERENCE → evidence_1]                            ← circular again
     "Incorrect outputs observed"                        ← another paraphrase
   [EVIDENCE, flow=END]
 
@@ -7010,7 +7026,7 @@ Added to Section 13.2.1 as **Axiom Group F — Reasoning Structural Consistency:
 
 ```
 F1: A RETRACTION UET MUST be immediately followed by a REFERENCE UET
-    whose FEATURES points to a HYPOTHESIS or CONCLUSION token.
+    that points to a HYPOTHESIS or CONCLUSION token.
     SEVERITY: CRITICAL (error)
 
 F2: A RETRACTION's REFERENCE target MUST point to a token with
@@ -7129,7 +7145,7 @@ Where:
 | **PLACEHOLDER** | Determiner value (0xA) for cataphoric pronouns awaiting forward resolution (Section 8.4) |
 | **Axiomatic Validator** | Deterministic rule engine between Teacher LLM and Compiler that verifies IR consistency (Section 13.2.1) |
 | **AMR** | Abstract Meaning Representation; a text-based semantic formalism using PENMAN/S-expression notation. BBP shares its motivation but diverges in execution (Section 1.7) |
-| **Extended Reference** | A REFERENCE UET with `flow=LITERAL` that provides 32-bit or 64-bit absolute token indexing for long-range coreference beyond the 4,094-token direct backpointer limit (Section 8.5) |
+| **Extended Reference** | A REFERENCE UET with `flow=LITERAL` that provides 32-bit or 64-bit absolute token indexing for long-range coreference beyond the 2²⁵−1-token reach of the inline distance (Section 8.5) |
 | **STATE_CHECKPOINT** | A CONTROL LITERAL block (FEATURES 0x050) that snapshots the current nesting stack state, enabling O(256) random access in Seekable streams (Section 11.7) |
 | **KEYFRAME** | A heavy checkpoint (CONTROL FEATURES 0x051) that includes both nesting state and an entity table, providing complete self-contained recovery for RAG and long streams (Section 11.8) |
 | **BBP-Full** | Informal term (deprecated as a protocol profile) for BBP streams produced by a Frontier Translator (Teacher LLM encoder) with full ergative-absolutive analysis, bound modifier tokens, and rich evidentiality. The distinction is a property of the encoder, not the wire protocol. See §2.8 and §13.1.1. |
@@ -7536,7 +7552,31 @@ Token 8743: REFERENCE Entity Token (END — carries coreference grammar role)
 
 Decoded: Extended backpointer to token 0, ergative singular definite.
 Wire cost: 24 bytes (8 LEMMA+FEATURES + 8 raw+padding + 8 END token) vs. 8 bytes for a
-standard inline REFERENCE. Extended form is used when logical index > 22 bits.
+standard inline REFERENCE. Extended form is used only when the backward distance
+exceeds 2²⁵−1 (§8.5).
+```
+
+**Vector RE-1:** Inline REFERENCE, the "he" of §8.1 (token 4, referent token 0)
+
+```
+  meta_type=REFERENCE(49=0o61), d=4, flow=UNIT(0), case=ABS(1), number=SINGULAR(1), det=DEF(1)
+
+  LEMMA:
+    (0  << 31) = 0x00000000   Entity discriminator
+    | (49 << 25)= 0x62000000   meta_type=REFERENCE(49)
+    | 4        = 0x00000004   backward distance d=4 (token 4 − 4 = token 0)
+    ──────────────────────────
+    LEMMA      = 0x62000004
+
+  FEATURES:
+    (0 << 30)  = 0x00000000   flow=UNIT
+    | (1 << 25)= 0x02000000   case=ABS
+    | (1 << 22)= 0x00400000   number=SINGULAR
+    | (1 << 18)= 0x00040000   determiner=DEF
+    ──────────────────────────
+    FEATURES   = 0x02440000
+
+  Wire: [LEMMA=0x62000004][FEATURES=0x02440000]
 ```
 
 ### D.6 Numeric Token Test Vectors
@@ -7758,7 +7798,7 @@ Token 5:  [CONTROL, MATCH, flow=START]
 Token 6:    [CONTROL, MATCH_ARM, flow=START]
               — pattern: n % 15 == 0 —
 Token 7:      [MATH_EXPRESSION, flow=START]
-Token 8:        [REFERENCE, FEATURES=3, UNIT]          → n
+Token 8:        [REFERENCE, d=5, UNIT]                 → n (token 3)
 Token 9:        [MATH_OPERATOR, mod_floor]
 Token 10:       [NUM_NATURAL, FEATURES=15]
 Token 11:       [MATH_OPERATOR, eq]
@@ -7774,7 +7814,7 @@ Token 17:   [CONTROL, MATCH_ARM, flow=END]
 Token 18:   [CONTROL, MATCH_ARM, flow=START]
               — pattern: n % 3 == 0 —
 Token 19:     [MATH_EXPRESSION, flow=START]
-Token 20:       [REFERENCE, FEATURES=3, UNIT]
+Token 20:       [REFERENCE, d=17, UNIT]                → n (token 3)
 Token 21:       [MATH_OPERATOR, mod_floor]
 Token 22:       [NUM_NATURAL, FEATURES=3]
 Token 23:       [MATH_OPERATOR, eq]
@@ -7793,7 +7833,7 @@ Token 39:   [CONTROL, MATCH_ARM, flow=END]
 
 Token 40:   [CONTROL, COND_ELSE, flow=START]          → default arm
 Token 41:     [CONTROL, RETURN, flow=UNIT]
-Token 42:     [REFERENCE, FEATURES=3, UNIT]             → return n
+Token 42:     [REFERENCE, d=39, UNIT]                   → return n (token 3)
 Token 43:   [CONTROL, COND_ELSE, flow=END]
 
 Token 44: [CONTROL, MATCH, flow=END]
@@ -7828,7 +7868,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=END]
 
   [RETRACTION, FEATURES=0x001, flow=UNIT]            → reason=CONTRADICTED, target=id 1
-  [REFERENCE, FEATURES=<HYPOTHESIS token index>, flow=UNIT]
+  [REFERENCE, d=<distance to the HYPOTHESIS>, flow=UNIT]
 
   [INFERENCE_STEP, FEATURES=0x001, flow=UNIT]        → DEDUCTIVE: MODUS_TOLLENS
   [CONCLUSION, flow=START, FEATURES=0x211]           → STRONG, basis=1, id=1
@@ -7850,7 +7890,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
 [CONTROL, REASONING_START, flow=START]
 
   [QUERY, flow=START, FEATURES=0x400]                → VERIFICATION, urgency=0, id=0
-    [REFERENCE, FEATURES→LOOP_WHILE token]
+    [REFERENCE → LOOP_WHILE token]
     [DICT_WORD, "terminate", ABS, SINGULAR]
     [UAT: "do", NOR, PRES, IMPERF, AFF, POT, S:HURA]
       → "Can [this loop] terminate?"
@@ -7867,9 +7907,9 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x302]             → COMPUTATION, weight=0, id=2
     — BBP-AST: the decrement assignment —
     [CONTROL, ASSIGN, flow=UNIT]
-    [REFERENCE, FEATURES→"counter"]
+    [REFERENCE → "counter"]
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"counter"]
+      [REFERENCE → "counter"]
       [MATH_OPERATOR, sub]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
@@ -7878,7 +7918,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x603]             → CONSTRAINT, weight=0, id=3
     — BBP-NL: "The loop condition is counter > 0" —
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"counter"]
+      [REFERENCE → "counter"]
       [MATH_OPERATOR, gt]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
@@ -7896,7 +7936,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [INFERENCE_STEP, FEATURES=0x502, flow=UNIT]        → MATHEMATICAL: INDUCTION_BASE
   [INFERENCE_STEP, FEATURES=0x503, flow=UNIT]        → MATHEMATICAL: INDUCTION_STEP
   [CONCLUSION, flow=START, FEATURES=0x341]           → DEFINITIVE, basis=4, id=1
-    [REFERENCE, FEATURES→LOOP_WHILE token]
+    [REFERENCE → LOOP_WHILE token]
     [UAT: "terminate", NOR, FUT, PERF, AFF, IND, S:HURA]
       → "[The loop] will terminate"
   [CONCLUSION, flow=END]
@@ -7927,7 +7967,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x302]             → COMPUTATION, id=2
     — BBP-AST: the actual comparison in the code —
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"n"]
+      [REFERENCE → "n"]
       [MATH_OPERATOR, le]
       [NUM_NATURAL, FEATURES=1]
     [MATH_EXPRESSION, flow=END]
@@ -7941,7 +7981,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=END]
 
   [RETRACTION, FEATURES=0x001, flow=UNIT]            → CONTRADICTED, target=id 1
-  [REFERENCE, FEATURES→HYPOTHESIS 1 token, flow=UNIT]
+  [REFERENCE → HYPOTHESIS 1 token, flow=UNIT]
 
   [HYPOTHESIS, flow=START, FEATURES=0x002]           → PROPOSITION, id=2
     — "The function doesn't handle negative numbers" —
@@ -7954,7 +7994,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
   [EVIDENCE, flow=START, FEATURES=0x304]             → COMPUTATION, id=4
     — BBP-AST: trace showing factorial(-1) → infinite recursion —
     [CONTROL, FUNC_CALL, flow=START]
-      [REFERENCE, FEATURES→"factorial"]
+      [REFERENCE → "factorial"]
       [NUM_INTEGER, FEATURES=-1]                → negative input
     [CONTROL, FUNC_CALL, flow=END]
     — n=-1, n≤1 is true, returns 1... wait —
@@ -7964,7 +8004,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
      But factorial(-1) should be undefined, not 1. —
 
   [RETRACTION, FEATURES=0x102, flow=UNIT]            → SUPERSEDED, target=id 2
-  [REFERENCE, FEATURES→HYPOTHESIS 2 token, flow=UNIT]
+  [REFERENCE → HYPOTHESIS 2 token, flow=UNIT]
 
   [HYPOTHESIS, flow=START, FEATURES=0x003]           → PROPOSITION, id=3
     — "The base case catches negatives but returns 1 instead of error" —
@@ -7981,7 +8021,7 @@ Token 45: [CONTROL, FUNC_DEF, flow=END]
     [DICT_WORD, "input", ABS, SINGULAR, DEF]
     [UAT: "validate", NOR-NORK, PRES, IMPERF, AFF, IMP, S:HURA, O:HURA]
     [MATH_EXPRESSION, flow=START]
-      [REFERENCE, FEATURES→"n"]
+      [REFERENCE → "n"]
       [MATH_OPERATOR, ge]
       [NUM_NATURAL, FEATURES=0]
     [MATH_EXPRESSION, flow=END]
@@ -8169,7 +8209,7 @@ The following companion documents are scoped for future development. They do NOT
 | Topic | Description |
 |-------|-------------|
 | Namespaces | Entity identity scoped by `{agent_id, session_id, stream_id}` |
-| Collision resolution | Deterministic strategy when two agents assign the same local_alias to different entities (priority by scope, timestamp, or trust tier) |
+| Collision resolution | Deterministic strategy when entity tables from two agents list the same logical token index for different entities (priority by scope, timestamp, or trust tier) |
 | TTL and eviction | Rules for expiring entity table entries in long-lived or infinite streams |
 | Merge protocol | Deterministic merge of entity tables from different agents (CRDT-simple or authority-based) |
 | ONTOLOGY_VERSION interaction | Behavior when a KEYFRAME references Class A entities from a different ontology version (lexical and Class C identifiers are version-independent, §11.3): compatible major → apply migration mappings; incompatible major → reject or mark as opaque (per Axiom H2 / ONTOLOGY-2, §13.2.1: a MAJOR version mismatch is a CRITICAL error; the receiving agent MUST reject the Class A entries of the KEYFRAME entity table and MAY fall back to in-stream REFERENCE resolution) |
@@ -8218,6 +8258,14 @@ The following companion documents are scoped for future development. They do NOT
 ---
 
 ## Appendix J: Changelog History
+
+### Changelog (r42 → r43)
+
+Normative revision. Gives REFERENCE and CONTROL a BBP-64 layout: the identity or pointer moves to the LEMMA, and FEATURES keeps the grammar or the payload. Every inline pointer becomes a relative backward distance. PLACEHOLDER (cataphora) is deliberately left unchanged, pending the design of the Frontier Translator's Chinese-pivot strategy.
+
+| ID | Change | Section | Description |
+|----|--------|---------|-------------|
+| N-1 | REFERENCE carries a relative backward distance in its LEMMA | §2.6, §5.1, §5.4 rules 5 and 13, §8.1, §8.2, §8.3, §8.5, §11.8.2, §11.8.3, §13.2.1 B3, F1, G6, §14.1, §15.5.1, §16, §17.2, §17.7, App D.5 RE-1 (new), App A, App E.2, App F, App I.1, README | NORMATIVE CHANGE (author decision): the inline backpointer was "the FEATURES payload field", a pre-BBP-64 12-bit field; in BBP-64 it collided with the case, number and determiner that the same FEATURES carries, and its 0–4095 range, described as "the last 4,096 tokens", was an absolute index reaching only the first 4,096. The inline REFERENCE now holds a backward distance d (1 … 2²⁵−1) in LEMMA concept_id, free because REFERENCE inherits its referent's concept, and FEATURES keeps the coreferent's own grammar. A distance was chosen over an absolute index because local anaphora gives small, learnable values and survives windowing and concatenation. The Extended Reference stays absolute. The §8.1 example used the forbidden flow=START and now uses a subordination block. KEYFRAME (on-disk format change, author-approved): `local_alias` is removed, since a seeking parser resolves any REFERENCE through the entity table's original index; entries shrink from 9 to 7 bytes, and the "Deklinabidea snapshot" becomes a BBP-64 grammar snapshot (case, number, determiner). BBP-IR `reference_target` stays absolute and the Compiler writes the distance. The distance is embedded by the value path, never as a concept_id. Notation `[REFERENCE, FEATURES→x]` becomes `[REFERENCE → x]`. Version bumped to r43. |
 
 ### Changelog (r41 → r42)
 
